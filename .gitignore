@@ -2,3 +2,7 @@ out/
 __pycache__/
 *.pyc
 .DS_Store
+.venv/
+node_modules/
+gripper3d/dist/
+gripper3d/data/

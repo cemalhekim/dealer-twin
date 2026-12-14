@@ -51,3 +51,26 @@ Why DT2 misses: picking three cards one after another from a stack costs ~3 × (
 ## Not modelled yet
 
 Z motion and J4 rotation as separate moves, path blending, arm thermal limits, scoop capacity, card-level physics of the sweep and the scoop flip, insurance, surrender, more than one split, vision verification racing the next touchdown.
+
+## 3D gripper design + physics (gripper3d/, physics/)
+
+End effector for the shoe-box variant: three 50×70 mm vacuum pads on their own
+voice-coil Z axes (with a 72×98 mm hood that keeps the card face hidden), a
+servo-hinged scoop on the left with a PTFE lip and a sprung foam intake roller.
+The scenario is simulated in MuJoCo (cards, felt, scoop, roller and pads all in
+contact) and the 3D viewer plays back that recording.
+
+```
+uv venv .venv && uv pip install --python .venv/bin/python mujoco numpy
+.venv/bin/python -m physics.run_scenario            # 11 physical checks, writes gripper3d/data/scenario.json
+.venv/bin/python -m physics.run_scenario --slow 1   # same at design speed
+cd gripper3d && npm install && npm run build        # -> gripper3d/dist/gripper.html (self-contained, file://)
+.venv/bin/python -m unittest tests.test_physics     # design-speed run, all checks must pass
+```
+
+Steps: pick from the shoe, place at S4, uncover, scoop deploy, hole-card page
+turn with the lip, clean up (dealer cards in the middle, then the S1→S7 arc),
+dump into the bin. At design speed the cleanup takes ~15 s (6 s of it the
+1.8 m arc at 0.30 m/s), well above the 5 s target; sweep speed and dump
+dwell are not optimised yet. Not modelled: spring-fed shoe stack and
+double picks, card bending, felt nap compliance beyond the contact softness.
