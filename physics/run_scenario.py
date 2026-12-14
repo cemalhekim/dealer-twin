@@ -1,11 +1,14 @@
-"""Run the gripper scenario in MuJoCo, check it, and record it for the 3D viewer.
+"""One blackjack round at design speed in MuJoCo: deal, reveal, cleanup, dump, shoe change.
 
     .venv/bin/python -m physics.run_scenario            # checks + gripper3d/data/scenario.json
-    .venv/bin/python -m physics.run_scenario --speed 1  # real-time-speed tool path (default slowed)
 
-Phases: pick from the shoe box (vacuum) -> place at S4 -> uncover slide ->
-hole-card reveal with the scoop lip -> sweep S4..S7 with the intake roller ->
-dump into the discard bin. Every phase ends with a physical check.
+Pipeline (real time, no slow-motion):
+  deal      16 cards from cassette A: S1..S7, dealer up card, S1..S7, hole card (turned
+            face down by the flipper while the arm carries it)            target < 650 ms/card
+  reveal    the hole card is picked, turned face up by the flipper and put back
+  cleanup   scoop sweeps the dealer cards, the S1->S7 arc, dumps into the bin  target < 5 s
+  shoe      the two-cassette shuttle swaps the empty cassette for a full one  target < 30 s
+Every requirement is measured on the simulation, not on the script.
 """
 from __future__ import annotations
 
@@ -17,63 +20,132 @@ from pathlib import Path
 import mujoco
 import numpy as np
 
-from .scene import (BIN, CARD, HINGE, PAD, HOLE_CARD, LIP_IN_TOOL, NAP, SCOOP, SHOE, UP_CARD, build_mjcf, spot_card)
+from .scene import (BIN, CARD, E_CARRY, E_GRIP, FLIP_FEED, HOLE_CARD, N_CARDS, NAP, PAD, SHOE,
+                    UP_CARD, BACK_X, SEAT_Z, SCOOP, HINGE, ROLLER, GUIDE, FEEDER, build_mjcf, lip_offset,
+                    profile_points, shoe_cards, spot_card)
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "gripper3d" / "data" / "scenario.json"
 
+# arm limits (SCARA class) and process speeds
+DEAL_V, DEAL_A = 4.0, 45.0          # m/s, m/s^2 while dealing (vacuum holds the card)
+CARRY_A = 10.0                      # m/s^2 speeding up with cards in the scoop (they are pushed to the back wall)
+BRAKE_A = 6.0                       # m/s^2 braking: scoop tilted back 26 deg, gravity + friction hold ~5.6 m/s^2
+RUN_OUT = 0.30                      # m of straight run-out after the arc, before braking
+DUMP_LEAD = 0.12                    # s of tipping overlapped with the approach to the bin
+TILT = 0.45                         # rad, scoop tilted back while carrying cards
+SWEEP_V = 1.2                       # m/s lip speed on the felt
+ARC_R = 0.645
+HANG = PAD["hang"] + PAD["t"]       # plate to pad face at zero extension
+P_UP = E_GRIP                       # pad extension while travelling: card in the finger plane
+TARGETS = {"deal": 0.650, "cleanup": 5.0, "shoe": 30.0}
 
-# ----------------------------------------------------------------------------- geometry helpers
+
+# ----------------------------------------------------------------------------- geometry + timing
+
 
 def yaw_quat(yaw: float) -> np.ndarray:
     return np.array([math.cos(yaw / 2), 0, 0, math.sin(yaw / 2)])
 
 
-def lip_to_tool(lip_xy, yaw, z_lip=0.0, sink=NAP):
-    """Tool position that puts the scoop lip (scoop at 0 rad) at lip_xy, `sink` metres into the felt nap."""
-    lx, lz = LIP_IN_TOOL
-    c, s = math.cos(yaw), math.sin(yaw)
-    return (lip_xy[0] - (c * lx), lip_xy[1] - (s * lx), z_lip - lz - sink)
-
-
-def lip_offset(phi):
-    """Lip tip (x, z) in the tool frame with the scoop hinge at `phi` rad (positive lifts the lip)."""
-    ox = HINGE[0] - SCOOP["reach"] * math.cos(phi) - SCOOP["drop"] * math.sin(phi)
-    oz = HINGE[2] + SCOOP["reach"] * math.sin(phi) - SCOOP["drop"] * math.cos(phi)
-    return ox, oz
-
-
-def lip_tool_phi(lx, ly, lz, phi):
-    """Tool pose (yaw 0) that puts the lip tip at (lx, ly, lz) with the scoop hinge at `phi` rad."""
+def lip_to_tool(lip_xy, yaw, phi=0.0, z_lip=-NAP):
+    """Tool pose that puts the scoop lip (hinge at `phi`) at lip_xy, height z_lip."""
     ox, oz = lip_offset(phi)
-    return (lx - ox, ly, lz - oz, 0.0)
+    c, s = math.cos(yaw), math.sin(yaw)
+    return (lip_xy[0] - c * ox, lip_xy[1] - s * ox, z_lip - oz, yaw)
 
 
 def smooth(u: float) -> float:
     u = min(1.0, max(0.0, u))
-    return u * u * u * (u * (6 * u - 15) + 10)  # quintic: zero velocity and acceleration at the ends
+    return u * u * u * (u * (6 * u - 15) + 10)
 
 
-# ----------------------------------------------------------------------------- scenario
+def trapezoid(d: float, vmax: float, amax: float):
+    """Rest-to-rest move of length d with cosine-blended acceleration (jerk-limited).
+    Returns (duration, timing u -> fraction of d)."""
+    if d < 1e-9:
+        return 0.0, lambda u: 1.0
+    v = vmax
+    ta = math.pi * v / (2 * amax)
+    if d < v * ta:                                  # no cruise phase
+        v = math.sqrt(2 * d * amax / math.pi)
+        ta = math.pi * v / (2 * amax)
+    T = d / v + ta
+
+    def s(t):
+        if t <= ta:
+            return v / 2 * (t - ta / math.pi * math.sin(math.pi * t / ta))
+        if t <= T - ta:
+            return v * ta / 2 + v * (t - ta)
+        r = T - t
+        return d - v / 2 * (r - ta / math.pi * math.sin(math.pi * r / ta))
+
+    return T, lambda u: min(1.0, max(0.0, s(u * T) / d))
+
+
+def trapezoid2(d: float, vmax: float, a_acc: float, a_dec: float):
+    """Like trapezoid() with separate acceleration and deceleration limits (cruise assumed reachable).
+    Returns (duration, timing, time at which deceleration starts)."""
+    ta, td = math.pi * vmax / (2 * a_acc), math.pi * vmax / (2 * a_dec)
+    cruise = d - vmax * (ta + td) / 2
+    assert cruise > 0, "segment too short for the cruise speed"
+    T = ta + cruise / vmax + td
+
+    def s(t):
+        if t <= ta:
+            return vmax / 2 * (t - ta / math.pi * math.sin(math.pi * t / ta))
+        if t <= T - td:
+            return vmax * ta / 2 + vmax * (t - ta)
+        r = T - t
+        return d - vmax / 2 * (r - td / math.pi * math.sin(math.pi * r / td))
+
+    return T, (lambda u: min(1.0, max(0.0, s(u * T) / d))), T - td
+
+
+def wrap(a):
+    return (a + math.pi) % (2 * math.pi) - math.pi
 
 
 class Script:
-    """Piecewise schedule of tool pose and actuator set-points."""
+    """Time-indexed tool path and actuator set-points."""
 
-    def __init__(self):
-        self.tool = []      # (t0, t1, pose0, pose1) with pose = (x, y, z, yaw) or a callable(u)
-        self.ctrl = {}      # name -> list of (t0, t1, v0, v1)
-        self.captions = []  # (t0, t1, title, text)
+    def __init__(self, pose):
+        self.tool = []          # (t0, t1, fn(u) -> pose, timing)
+        self.ctrl = {}          # name -> [(t0, t1, v0, v1)]
+        self.captions = []
         self.t = 0.0
-        self.pose = (-0.25, 0.30, 0.12, 0.0)
-
-    def go(self, pose, dur, path=None):
-        self.tool.append((self.t, self.t + dur, self.pose, pose, path))
         self.pose = pose
+
+    def path(self, fn, dur, timing=smooth):
+        if dur <= 0:
+            return
+        self.tool.append((self.t, self.t + dur, fn, timing))
+        self.pose = fn(1.0)
         self.t += dur
 
+    def go(self, pose, dur=None, vmax=DEAL_V, amax=DEAL_A, z="linear"):
+        """Straight move. z="early": height reached in the first 60 % (arrive from above a box);
+        z="late": height kept for the first 40 % (leave a box upwards first)."""
+        p0 = self.pose
+        pose = (*pose[:3], p0[3] + wrap(pose[3] - p0[3]))
+        T, timing = trapezoid(math.dist(p0[:3], pose[:3]), vmax, amax)
+        T = max(T, abs(pose[3] - p0[3]) / 6.0)      # wrist yaw <= 6 rad/s average
+        if dur is not None:
+            T, timing = dur, smooth
+        zf = {"linear": lambda u: u, "early": lambda u: smooth(u / 0.6), "late": lambda u: smooth((u - 0.4) / 0.6)}[z]
+        hop = 0.008 if z == "early" else 0.0      # come in 8 mm high, drop over the last 15 %
+
+        def fn(u, a=p0, b=pose):
+            p = [x + (y - x) * u for x, y in zip(a, b)]
+            p[2] = a[2] + (b[2] + hop - a[2]) * zf(u) - hop * smooth((u - 0.85) / 0.15)
+            return tuple(p)
+
+        self.path(fn, T, timing)
+        return T
+
     def wait(self, dur):
-        self.go(self.pose, dur)
+        p = self.pose
+        self.path(lambda u: p, dur, lambda u: u)
 
     def set(self, name, value, dur=0.0, at=None):
         t0 = self.t if at is None else at
@@ -81,16 +153,13 @@ class Script:
         v0 = seq[-1][3] if seq else 0.0
         seq.append((t0, t0 + dur, v0, value))
 
-    def caption(self, t0, t1, title, text):
-        self.captions.append({"t0": round(t0, 3), "t1": round(t1, 3), "title": title, "text": text})
+    def caption(self, t0, t1, title, text, step):
+        self.captions.append({"t0": round(t0, 4), "t1": round(t1, 4), "title": title, "text": text, "step": step})
 
     def tool_at(self, t):
-        for t0, t1, p0, p1, path in self.tool:
+        for t0, t1, fn, timing in self.tool:
             if t0 <= t <= t1:
-                u = smooth((t - t0) / (t1 - t0)) if t1 > t0 else 1.0
-                if path:
-                    return path((t - t0) / (t1 - t0))
-                return tuple(a + (b - a) * u for a, b in zip(p0, p1))
+                return fn(timing((t - t0) / (t1 - t0)))
         return self.pose
 
     def ctrl_at(self, name, t):
@@ -106,168 +175,218 @@ class Script:
         return v
 
 
-def build_scenario(slow: float):
-    """Returns (script, table_cards). `slow` stretches every duration for readability."""
-    S = Script()
-    T = lambda d: d * slow  # noqa: E731
+# ----------------------------------------------------------------------------- scenario
 
-    table_cards = []
-    for spot, n in ((0, 2), (1, 1), (2, 2), (4, 2), (5, 2), (6, 3)):
-        for i in range(n):
-            x, y, yaw = spot_card(spot, i)
-            table_cards.append((f"card_s{spot + 1}_{i}", x, y, yaw, True, i))
-    table_cards.append(("card_up", UP_CARD[0], UP_CARD[1], 0.0, True))
-    table_cards.append(("card_hole", HOLE_CARD[0], HOLE_CARD[1], 0.0, False))
+def deal_plan():
+    """(card, x, y, yaw, layer, face_up) in dealing order."""
+    names = [n for n, *_ in shoe_cards()]
+    plan, k = [], 0
+    for rnd in range(2):
+        for spot in range(7):
+            x, y, yaw = spot_card(spot, rnd)
+            plan.append((names[k], x, y, yaw, rnd, True))
+            k += 1
+        dx, dy = (UP_CARD if rnd == 0 else HOLE_CARD)
+        plan.append((names[k], dx, dy, 0.0, 0, rnd == 0))
+        k += 1
+    return plan
 
-    travel_z = 0.15
+
+def plate_for_pad(face_z, ext):
+    """Plate height that puts the pad face at face_z with the pad extended by ext."""
+    return face_z + HANG + ext
+
+
+def flip_sequence(S, t_f, to_angle):
+    """Hand the held card to the fingers, turn it over, take it back: FLIP_T from t_f.
+    The feed cam opens the jaw for the stroke and lets the spring close it at the end."""
+    S.set("cam", 0.0025, 0.006, at=t_f)
+    S.set("feed", FLIP_FEED, 0.025, at=t_f + 0.004)
+    S.set("cam", 0.0, 0.006, at=t_f + 0.030)
+    S.set("vacuum", 0.0, at=t_f + 0.040)
+    S.set("pad", 0.0, 0.032, at=t_f + 0.041)
+    S.set("flip", to_angle, 0.100, at=t_f + 0.057)
+    S.set("pad", P_UP + 0.0018, 0.026, at=t_f + 0.149)                # force-limited overtravel
+    S.set("vacuum", 1.0, at=t_f + 0.172)
+    S.set("cam", 0.0025, 0.006, at=t_f + 0.196)                       # jaw opens before the fingers leave
+    S.set("feed", 0.0, 0.020, at=t_f + 0.202)
+    S.set("cam", 0.0, 0.006, at=t_f + 0.222)
+    S.set("pad", P_UP, 0.010, at=t_f + 0.222)
+
+
+FLIP_T = 0.232
+
+
+LEAD = 0.025                                # the pad stroke starts this long before the arm arrives
+
+
+PICK_GAP = 0.012                            # pad face above the card while the arm arrives (fingers clear the cassettes)
+
+
+def pick(S):
+    S.set("pad", P_UP + PICK_GAP + 0.002, 0.020, at=S.t - LEAD)       # stroke + 2 mm overtravel (force-limited)
+    S.set("vacuum", 1.0, at=S.t - LEAD + 0.015)
+    S.wait(0.012)
+    S.set("pad", P_UP, 0.018)
+    S.wait(0.012)
+
+
+def place(S, marks=None):
+    S.set("pad", E_CARRY + 0.0008, LEAD, at=S.t - LEAD)
+    S.wait(0.004)
+    S.set("vacuum", 0.0)
+    if marks is not None:
+        marks["release"].append(S.t)
+    S.wait(0.008)
+    S.set("pad", P_UP, 0.020)
+    S.wait(0.010)
+
+
+def build_scenario():
     sx, sy = SHOE["pos"]
-    card_top = SHOE["stack_top"] + CARD["t"]
-    dock_z = card_top + 0.025 + 0.005             # pads (retracted) 5 mm above the top card
-    pick_ext = 0.005 + 0.0006                     # 0.6 mm preload into the card
+    t = CARD["t"]
+    S = Script((sx, sy, 0.16, 0.0))
+    S.set("scoop", 0.87)                    # folded while dealing
+    S.set("pad", P_UP)
+    S.wait(0.3)
+    plan = deal_plan()
+    base = SHOE["stack_top"] - N_CARDS * t
 
-    S.set("scoop", 0.87)                          # scoop folded up (50 deg) while dealing
-    S.wait(T(0.6))
-    for k, pad in enumerate(("padA", "padB", "padC")):   # each pad has its own Z axis
-        S.set(pad, 0.012, T(0.3), at=S.t + T(0.35) * k)
-        S.set(pad, 0.0, T(0.3), at=S.t + T(0.35) * k + T(0.45))
-    S.wait(T(2.0))
-    S.caption(0, S.t, "0 · Uç aparat", "3 vakum pedi, her biri kendi voice-coil Z ekseninde (A, B, C sırayla iner). Solda menteşeli faraş ve ağzında köpük çekme silindiri.")
+    def pick_at(k):
+        top = base + (N_CARDS - k) * t      # top face of the k-th card (0-based)
+        return plate_for_pad(top + PICK_GAP, P_UP)
 
-    # 1. pick from the shoe box
-    t = S.t
-    S.go((sx, sy, travel_z, 0.0), T(1.2))
-    S.go((sx, sy, dock_z, 0.0), T(0.6))
-    S.caption(t, S.t, "1 · Deste kutusu", "Karıştırılmış kartlar krupiye bölgesindeki kutuda yüzü yukarı durur; kutunun yalnız üst ağzı açıktır. Aparat ağzın üstüne gelir.")
-    t = S.t
-    S.set("padB", pick_ext, T(0.25))
-    S.wait(T(0.3))
-    S.set("vacuum", 1.0, T(0.05))
-    S.wait(T(0.25))
-    S.set("padB", 0.0, T(0.25))
-    S.wait(T(0.3))
-    S.go((sx, sy, travel_z, 0.0), T(0.6))
-    S.caption(t, S.t, "2 · Vakumla alma", "B pedi 5,6 mm iner (0,6 mm ön baskı), vakum açılır, tek kart kalkar. 50×70 mm ped kartın içinde sızdırmaz oturur; üstteki 72×98 mm kapak kartın yüzünü taşırken gizler.")
+    S.go((sx, sy, pick_at(0), 0.0), dur=0.3)
+    marks = {"release": [], "flips": [], "deal_start": S.t}
 
-    # 2. place at S4
-    t = S.t
-    px, py, pyaw = spot_card(3, 0)
-    place_z = 0.060
-    S.go((px, py, travel_z, pyaw), T(1.4))
-    S.go((px, py, place_z, pyaw), T(0.5))
-    card_bottom = place_z - 0.025 - CARD["t"]
-    S.set("padB", card_bottom + 0.0006, T(0.3))
-    S.wait(T(0.45))
-    S.set("vacuum", 0.0, T(0.05))
-    S.wait(T(0.25))
-    S.set("padB", 0.0, T(0.25))
-    S.wait(T(0.3))
-    S.caption(t, S.t, "3 · Yerleştirme", "Kart S4 kutusuna indirilir, hafifçe bastırılır, vakum kesilir ve ped yukarı çekilir. Kart keçe üstünde düz yatar.")
-    t = S.t
-    S.go((px, py - 0.04, place_z, pyaw), T(0.6))
-    S.go((px, py - 0.04, travel_z, pyaw), T(0.4))
-    S.caption(t, S.t, "4 · Kartı açma", "Aparat krupiyeye doğru 40 mm çekilir: kartın önce oyuncu tarafındaki köşesi açığa çıkar.")
-    place_check_t = S.t
+    # ---------------------------------------------------------------- deal
+    for k, (name, x, y, yaw, layer, up) in enumerate(plan):
+        pick(S)
+        place_plate = plate_for_pad(layer * t + t, E_CARRY)
+        if not up:
+            # turn the card over while flying to the dealer spot: first straight up and towards the
+            # players (clear of both cassettes), then across and down once the rotation is done
+            t_f = S.t
+            flip_sequence(S, t_f, math.pi)
+            S.go((sx, sy + 0.07, 0.150, 0.0), dur=0.11)
+            S.go((x, y, place_plate + 0.03, yaw), dur=FLIP_T - 0.11)
+            marks["flips"].append((t_f, S.t))
+        S.go((x, y, place_plate, yaw), z="late")
+        place(S, marks)
+        if k + 1 < len(plan):
+            S.go((sx, sy, pick_at(k + 1), 0.0), z="early")
+    rel = marks["release"]
+    S.caption(marks["deal_start"], rel[14] + 0.02, "1 · Dağıtım",
+              "Tek vakum pedi kasetten en üstteki kartı alır ve sırayla S1…S7 ile krupiyenin açık kartına bırakır. Kart başına çevrim (bırakmadan bırakmaya) 650 ms altında; kol 4 m/s ve 45 m/s² ile hareket eder.", 1)
+    S.caption(rel[14] + 0.02, S.t, "2 · Hole card ters konur",
+              "Kart taşınırken parmaklar kısa kenarı kavrar, vakum bırakır, ped 36 mm yukarı çekilir. Servo 180° döner, ped kartı arka yüzünden yeniden tutar, parmaklar geri çekilir: kart yüzü aşağı bırakılır.", 2)
 
-    # 3. hole-card reveal with the scoop lip (scoop mouth faces -x, yaw 0)
-    t = S.t
+    # ---------------------------------------------------------------- reveal (dealer's turn)
+    t0 = S.t
     hx, hy = HOLE_CARD
-    near_edge = hx + CARD["w"] / 2
-    pre = (*lip_to_tool((near_edge + 0.012, hy), 0.0), 0.0)
-    S.go((pre[0], pre[1], pre[2] + 0.03, 0.0), T(1.4))
-    S.set("scoop", 0.0, T(0.6), at=S.t - T(0.7))
-    S.go(pre, T(0.5))
-    S.caption(t, S.t, "5 · Faraş açılır", "Servo menteşe faraşı 50°'den 0°'a indirir. İnce PTFE bıçak keçe tüyünün 0,6 mm içinde ilerler.")
-    t = S.t
-    # tilt the scoop 19 deg about the lip tip: the floor behind the tip goes level, the roller clears the card
-    phi = 0.33
-    tip_x0, tip_z = near_edge + 0.012, -NAP
-    S.set("scoop", phi, T(0.5))
-    S.go(lip_tool_phi(tip_x0, hy, tip_z, phi), T(0.5),
-         path=lambda u: lip_tool_phi(tip_x0, hy, tip_z, phi * smooth(u)))
-    insert = 0.006
-    S.go(lip_tool_phi(near_edge - insert, hy, tip_z, phi), T(0.6))
-    # page turn: the lip tip follows a circle about the far edge (the pivot)
-    pivot = hx - CARD["w"] / 2
-    rc = CARD["w"] - insert
+    S.go((hx, hy, plate_for_pad(t + PICK_GAP, P_UP), 0.0))
+    pick(S)
+    S.go((hx, hy, 0.105, 0.0), vmax=2.0)
+    t_f = S.t
+    flip_sequence(S, t_f, 0.0)
+    S.wait(FLIP_T)
+    marks["flips"].append((t_f, S.t))
+    S.go((hx, hy, plate_for_pad(t, E_CARRY), 0.0))
+    place(S)
+    marks["reveal"] = S.t
+    S.caption(t0, S.t, "3 · Hole card açılır", "Ped kapalı kartı alır; parmaklar aynı hareketle kartı yüzü yukarı çevirir ve kart yerine bırakılır.", 3)
+    S.wait(0.3)
 
-    def turn(u):
-        a = math.radians(110) * smooth(u)
-        return lip_tool_phi(pivot + rc * math.cos(a), hy, tip_z + rc * math.sin(a), phi)
+    # ---------------------------------------------------------------- cleanup
+    marks["cleanup_start"] = S.t
+    build_cleanup(S, marks)
+    return S, marks
 
-    S.go(turn(1.0), T(1.6), path=turn)
-    S.wait(T(0.4))
-    S.go((S.pose[0] + 0.04, S.pose[1], travel_z, 0.0), T(0.7))
-    S.set("scoop", 0.0, T(0.4), at=S.t - T(0.5))
-    S.caption(t, S.t, "6 · Hole card açma", "Faraş 19° geriye yatar, bıçak kapalı kartın kenarının altına 6 mm girer. Uç, kartın uzak kenarı etrafında bir yay çizer: kart sayfa gibi döner ve yüzü yukarı düşer.")
-    flip_check_t = S.t
 
-    # 4. cleanup: start in the middle (dealer cards), go to the start of the arc, sweep S1 -> S7
-    t = S.t
-    mid_y = HOLE_CARD[1]
-    m0 = (*lip_to_tool((0.105, mid_y), 0.0), 0.0)       # yaw 0: mouth faces -x
-    m1 = (*lip_to_tool((-0.105, mid_y), 0.0), 0.0)
-    S.go((m0[0], m0[1], travel_z, 0.0), T(0.8))
-    S.go(m0, T(0.5))
-    S.set("roller", -80.0, T(0.3))
-    S.go(m1, T(0.21 / 0.30))
-    S.caption(t, S.t, "7 · Ortadan başla", "Temizlik ortadan başlar: faraş krupiye kartlarının (açık kart ve çevrilen hole card) altına girer, silindir onları içeri çeker.")
+def build_cleanup(S, marks):
+    t_c0 = S.t
+    hy = HOLE_CARD[1]
+    x_start, x_end = 0.180, -0.250          # braking (~160 mm) starts after the up card
+    start = lip_to_tool((x_start, hy), 0.0)
+    S.set("scoop", 0.0, 0.25)
+    S.set("roller", -150.0, 0.1)          # 1.65 m/s surface
+    S.set("guide", -250.0, 0.1)           # 1.5 m/s
+    S.set("feeder", 200.0, 0.1)
+    S.go((start[0], start[1], start[2] + 0.02, 0.0), dur=0.25)
+    S.go(start, dur=0.08)
+    S.caption(t_c0, S.t, "4 · Faraş açılır", "Temizlik başlar: faraş 50°'den 0°'a iner, bıçak keçe tüyüne girer, iki silindir içeri döner.", 4)
 
-    r = 0.645
-    th0, th1 = math.radians(-80), math.radians(80)
+    # middle pass through the dealer's cards; the scoop tilts back before the braking
+    t1 = S.t
+    d = x_start - x_end
+    T, timing, t_dec = trapezoid2(d, SWEEP_V, CARRY_A, BRAKE_A)
+    S.path(lambda u: lip_to_tool((x_start - d * u, hy), 0.0), T, timing)
+    S.set("scoop", TILT, 0.10, at=t1 + t_dec - 0.04)
+    S.caption(t1, S.t, "5 · Ortadan başla", "Faraş krupiye kartlarının altına girer. Kartlar rampadan kayar, huni onları ortalar, alt silindir her yeni kartı destenin altına sürer; kapak desteyi yerinde tutar.", 5)
+
+    # transit to the start of the arc, high enough for the fingers to clear the cassettes
+    t2 = S.t
+    th0, th1 = math.radians(-78), math.radians(90)      # braking starts after S7
+    a_start = lip_to_tool((ARC_R * math.sin(th0), ARC_R * math.cos(th0)), math.pi - th0)
+    S.go((a_start[0], a_start[1], a_start[2] + 0.06, a_start[3]), vmax=2.5, amax=CARRY_A, z="early")
+    S.set("scoop", 0.0, 0.10, at=S.t - 0.10)
+    S.go(a_start, dur=0.10)
+    S.caption(t2, S.t, "6 · Yayın başına", "Faraş 26° geriye yatık (kartlar oturakta kalır), aparat S1'in solundaki yay başına gider ve faraşı tekrar indirir.", 6)
+
+    # the arc S1 -> S7, then straight on along the tangent (toward -y, past the bin) at sweep speed:
+    # the last pair needs ~0.3 s under the pressure plate before the scoop may brake
+    t3 = S.t
+    arc = ARC_R * (th1 - th0)
+    total = arc + RUN_OUT
+    T, timing, t_dec = trapezoid2(total, SWEEP_V, CARRY_A, BRAKE_A)
 
     def sweep_pose(u):
-        th = th0 + (th1 - th0) * u
-        lip = (r * math.sin(th), r * math.cos(th))
-        yaw = math.pi - th                                 # mouth faces the direction of travel
-        x, y, z = lip_to_tool(lip, yaw)
-        return (x, y, z, yaw)
+        d = total * u
+        if d <= arc:
+            th = th0 + d / ARC_R
+            return lip_to_tool((ARC_R * math.sin(th), ARC_R * math.cos(th)), math.pi - th)
+        # past th1 = 90 deg the tangent is -y; the lip rises 3 mm off the felt, nothing left to pick up
+        e = d - arc
+        return lip_to_tool((ARC_R, -e), math.pi - th1, z_lip=-NAP + 0.003 * min(1.0, e / 0.05))
 
-    t = S.t
-    start = sweep_pose(0.0)
-    S.set("scoop", 0.25, T(0.3))                           # lip up while carrying the first cards
-    S.go((m1[0], m1[1], travel_z, 0.0), T(0.5))
-    S.go((start[0], start[1], travel_z, start[3]), T(1.2))
-    S.set("scoop", 0.0, T(0.3))
-    S.go(start, T(0.5))
-    S.caption(t, S.t, "8 · Yayın başına", "Aparat kartları içinde tutarak yayın başına (S1) gider ve döner; faraşın ağzı yay yönüne bakar.")
-    t = S.t
-    arc_len = r * (th1 - th0)
-    sweep_speed = 0.30
-    S.go(sweep_pose(1.0), T(arc_len / sweep_speed), path=sweep_pose)
-    sweep_end_t = S.t
-    S.caption(t, S.t, "9 · Süpürme S1→S7", f"0,30 m/s ile {arc_len:.1f} m'lik yay (gerçek hızda {arc_len / sweep_speed:.1f} s): bıçak kartların altına girer, yaylı köpük silindir onları içeri çeker.")
+    S.path(sweep_pose, T, timing)
+    S.set("scoop", TILT, 0.10, at=S.t)
+    marks["arc"] = (t3, S.t)
+    S.caption(t3, S.t, "7 · Süpürme S1→S7", f"{arc:.2f} m'lik yay + {RUN_OUT:.2f} m düz çıkış, {SWEEP_V:.1f} m/s ile ({T:.2f} s). Son çift fren başlamadan baskı plakasının altına oturur. Bıçak her kartın altına girer; kartlar huniden geçip oturağa hizalanır, yeni gelen kart destenin altına girer (rijit kart modelinde S3–S6 için doğrulandı; ince destede ilk gruplar karışıyor).", 7)
 
-    # 5. dump into the bin
-    t = S.t
-    S.set("scoop", 0.35, T(0.4))
-    end = S.pose
-    S.go((end[0], end[1], 0.27, end[3]), T(0.6))
+    # dump: stop over the bin with the mouth pointing -y, then tip
+    t4 = S.t
     bx, by = BIN["pos"]
-    dump_yaw = math.pi
-    dump_phi = -1.0
-    ox, oz = lip_offset(dump_phi)
-    # yaw pi: tool -x points to world +x. Tilted lip 30 mm short of the bin centre, 25 mm above the rim
-    over = (bx - 0.03 + ox, by, BIN["top"] + 0.025 - oz, dump_yaw)
-    S.go(over, T(1.4))
-    S.set("roller", 25.0, T(0.2))
-    S.set("scoop", dump_phi, T(0.6))
-    S.wait(T(0.6))
-    # two short shakes along the mouth axis free cards that rest against the side walls
-    for _ in range(3):
-        S.go((over[0] + 0.015, over[1], over[2], dump_yaw), 0.12)
-        S.go(over, 0.12)
-    S.wait(T(0.6) + 1.2)
-    S.caption(t, S.t, "10 · Boşaltma", "Atık kutusunun üstünde faraş ağız aşağı 57° döner, silindir dışarı döner, üç kısa sarsıntı; kartlar kayıp kutuya düşer.")
-    t = S.t
-    S.set("roller", 0.0, T(0.2))
-    S.set("scoop", 0.87, T(0.6))
-    S.wait(T(0.7))
-    S.go((-0.25, 0.30, 0.12, 0.0), T(1.4))
-    S.caption(t, S.t, "11 · Hazır", "Faraş katlanır, aparat başlangıç noktasına döner ve bir sonraki tura hazırdır.")
-    S.wait(T(0.5))
+    phi_d = -1.0
+    over = lip_to_tool((bx, by + 0.035), math.pi / 2, phi=phi_d, z_lip=BIN["top"] + 0.025)   # lip just above the rim once tipped
+    S.go((S.pose[0], S.pose[1], S.pose[2] + 0.04, S.pose[3]), dur=0.08)
+    S.go(over, vmax=2.5, amax=BRAKE_A)
+    t_tip = S.t - DUMP_LEAD                         # tipping starts while the scoop is still braking over the bin
+    marks["dump_tilt"] = t_tip
+    S.set("scoop", phi_d, 0.18, at=t_tip)
+    S.set("roller", 60.0, 0.05, at=t_tip + 0.06)
+    S.set("guide", 150.0, 0.05, at=t_tip + 0.06)
+    S.set("feeder", -200.0, 0.05, at=t_tip + 0.06)
+    S.wait(0.50 - DUMP_LEAD)                        # the bottom card leaves last (it rides on the feed roller)
+    marks["dump"] = S.t
+    S.caption(t4, S.t, "8 · Boşaltma", "Aparat atık kutusunun üstünde durur, faraş ağız aşağı döner ve iki silindir ters çalışır: deste tek parça halinde kutuya kayar.", 8)
 
-    checkpoints = {"place": place_check_t, "flip": flip_check_t, "sweep": sweep_end_t, "end": S.t}
-    return S, table_cards, checkpoints
+    # fold, then the shoe change
+    t5 = S.t
+    S.set("roller", 0.0, 0.1)
+    S.set("guide", 0.0, 0.1)
+    S.set("feeder", 0.0, 0.1)
+    S.set("scoop", 0.87, 0.3)
+    S.go((0.25, 0.45, 0.20, 0.0), vmax=2.0, amax=CARRY_A)
+    marks["shoe_start"] = S.t
+    S.set("shuttle", -SHOE["pitch"], 0.8)
+    S.wait(1.1)
+    marks["shoe_end"] = S.t
+    sx, sy = SHOE["pos"]
+    S.go((sx, sy, 0.16, 0.0), dur=0.5)
+    S.wait(0.3)
+    S.caption(t5, S.t, "9 · Deste değişimi", "Boş kaset A dışarı, karıştırıcının doldurduğu kaset B içeri kayar (iki kasetli mekik). Aparat yeni turun ilk kartının üstüne gelir.", 9)
+    marks["end"] = S.t
 
 
 # ----------------------------------------------------------------------------- simulation + checks
@@ -279,17 +398,34 @@ def quat_to_mat(q):
     return m.reshape(3, 3)
 
 
-def run(slow: float, fps: int = 60, probe=None) -> dict:
-    script, table_cards, cp = build_scenario(slow)
-    xml = build_mjcf(table_cards)
-    model = mujoco.MjModel.from_xml_string(xml)
+TRACKED = ["tool", "pad", "feed", "rotor", "finger_up", "scoop", "roller", "guide", "feeder", "presser", "carriage"]
+
+
+def run(fps: int = 100, probe=None, t_stop=None, script=None, init_cards=None) -> dict:
+    """init_cards: {name: (x, y, z, yaw, face_up)} overrides the start pose (development of single phases)."""
+    script, marks = script or build_scenario()
+    model = mujoco.MjModel.from_xml_string(build_mjcf())
     data = mujoco.MjData(model)
+    for n, (x, y, z, yaw, up) in (init_cards or {}).items():
+        adr = model.jnt_qposadr[model.body(n).jntadr[0]]
+        q = yaw_quat(yaw)
+        if not up:
+            q2 = np.zeros(4)
+            mujoco.mju_mulQuat(q2, q, np.array([0.0, 0.0, 1.0, 0.0]))
+            q = q2
+        data.qpos[adr:adr + 7] = (x, y, z, *q)
+    if init_cards:
+        data.qpos[model.jnt_qposadr[model.joint("tool_free").id]:][:3] = script.tool_at(0.0)[:3]
     tool_mocap = model.body("tool_target").mocapid[0]
-    card_names = ["card_deal"] + [c[0] for c in table_cards]
-    actuators = ["padA", "padB", "padC", "scoop", "roller"]
+    cards = [n for n, *_ in shoe_cards()]
+    actuators = ["pad", "feed", "flip", "cam", "scoop", "roller", "guide", "feeder", "shuttle"]
     act_id = {a: model.actuator(a).id for a in actuators}
-    pad_geom = model.geom("padB_g").id
-    held = {"card": None, "max_force": 0.0, "prev_v": None}
+    pad_geom = model.geom("pad_g").id
+    roller_geom = model.geom("roller_g").id
+    guide_geom = model.geom("guide_g").id
+    finger_geoms = {model.geom(n).id for n in ("finger_lo", "finger_lo_cham", "finger_up_g", "finger_cham")}
+    card_geom = {model.geom(f"{n}_g").id: n for n in cards}
+    held = {"card": None, "f_vac": 0.0, "f_clamp": 0.0}
 
     def relpose(b1, b2):
         p1, q1 = data.body(b1).xpos, data.body(b1).xquat
@@ -302,17 +438,16 @@ def run(slow: float, fps: int = 60, probe=None) -> dict:
         return rp, rq
 
     def vacuum(t):
-        """Suction: weld pad B to the card it touches while the vacuum is on."""
         on = script.ctrl_at("vacuum", t) > 0.5
         if on and held["card"] is None:
             for i in range(data.ncon):
                 con = data.contact[i]
                 if pad_geom in (con.geom1, con.geom2) and con.dist < 0.0005:
                     other = con.geom2 if con.geom1 == pad_geom else con.geom1
-                    name = model.body(model.geom_bodyid[other]).name
-                    if name in card_names:
+                    if other in card_geom:
+                        name = card_geom[other]
                         eq = model.equality(f"vac_{name}").id
-                        rp, rq = relpose("padB", name)
+                        rp, rq = relpose("pad", name)
                         model.eq_data[eq][3:6] = rp
                         model.eq_data[eq][6:10] = rq
                         model.eq_data[eq][10] = 1.0
@@ -322,14 +457,6 @@ def run(slow: float, fps: int = 60, probe=None) -> dict:
         elif not on and held["card"] is not None:
             data.eq_active[model.equality(f"vac_{held['card']}").id] = 0
             held["card"] = None
-            held["prev_v"] = None
-        if held["card"] is not None:  # force the pad must hold: m * (a - g)
-            v = data.body(held["card"]).cvel[3:].copy()
-            if held["prev_v"] is not None:
-                a = (v - held["prev_v"]) / model.opt.timestep
-                f = CARD["mass"] * np.linalg.norm(a - model.opt.gravity)
-                held["max_force"] = max(held["max_force"], f)
-            held["prev_v"] = v
 
     def apply(t):
         x, y, z, yaw = script.tool_at(t)
@@ -341,121 +468,224 @@ def run(slow: float, fps: int = 60, probe=None) -> dict:
 
     apply(0.0)
     mujoco.mj_forward(model, data)
-    tracked = ["tool", "padA", "padB", "padC", "scoop", "roller"] + card_names
-    frames, snaps = [], {}
+    tracked = TRACKED + cards
+    frames = []
     dt = model.opt.timestep
     every = max(1, round(1.0 / fps / dt))
-    t_end = cp["end"]
-    max_speed, max_foam, step = 0.0, 0.0, 0
+    t_end = marks["end"] if t_stop is None else t_stop
+    max_foam, step = 0.0, 0
     pen_series, pen_pairs = [], []
+    hist = {n: [] for n in cards}               # velocity history: holding force from a 4 ms average
+    AV = 16
+    snaps, release_snap, clear_t, entry = {}, [], None, {}
+    rel_i = 0
+    scoop_id = model.body("scoop").id
     while data.time < t_end:
         apply(data.time)
         mujoco.mj_step(model, data)
         step += 1
         if probe:
-            probe(model, data)
+            probe(model, data, script)
         step_pen, step_pair = 0.0, None
+        fing = set()
         for i in range(data.ncon):
             con = data.contact[i]
-            g1, g2 = model.geom(con.geom1).name, model.geom(con.geom2).name
-            if "roller_g" in (g1, g2):
+            g1, g2 = con.geom1, con.geom2
+            if roller_geom in (g1, g2) or guide_geom in (g1, g2):
                 max_foam = max(max_foam, -con.dist)
                 continue
+            if g1 in finger_geoms and g2 in card_geom:
+                fing.add(card_geom[g2])
+            elif g2 in finger_geoms and g1 in card_geom:
+                fing.add(card_geom[g1])
             if con.dist < -step_pen:
                 step_pen = -con.dist
                 step_pair = (g1, g2)
         pen_series.append(step_pen)
         pen_pairs.append(step_pair)
-        for n in card_names:
-            v = np.linalg.norm(data.body(n).cvel[3:])
-            max_speed = max(max_speed, v)
-        for key, tc in cp.items():
-            if key not in snaps and data.time >= tc:
-                snaps[key] = {n: (data.body(n).xpos.copy(), data.body(n).xquat.copy()) for n in card_names}
-                snaps[key]["_scoop"] = (data.body("scoop").xpos.copy(), data.body("scoop").xquat.copy())
+        # holding force m * |a - g| of the card held by the vacuum or by the fingers alone
+        holders = {held["card"]: "f_vac"} if held["card"] else {}
+        holders.update({c: "f_clamp" for c in fing if c != held["card"]})
+        for n in cards:
+            h = hist[n]
+            if n in holders:
+                h.append(data.body(n).cvel[3:].copy())
+                if len(h) > AV:
+                    h.pop(0)
+                    a = (h[-1] - h[0]) / (AV * dt)
+                    held[holders[n]] = max(held[holders[n]], CARD["mass"] * np.linalg.norm(a - model.opt.gravity))
+            elif h:
+                h.clear()
+        # snapshots
+        while rel_i < len(marks["release"]) and data.time >= marks["release"][rel_i] + 0.05:
+            release_snap.append({n: (data.body(n).xpos.copy(), data.body(n).xquat.copy()) for n in cards})
+            rel_i += 1
+        for key in ("reveal", "dump", "shoe_end"):
+            if key in marks and key not in snaps and data.time >= marks[key] + (0.05 if key == "reveal" else 0.0):
+                snaps[key] = {n: (data.body(n).xpos.copy(), data.body(n).xquat.copy()) for n in cards}
+                snaps[key]["_carriage"] = data.body("carriage").xpos.copy()
+        if "cleanup_start" in marks and data.time >= marks["cleanup_start"] and step % 8 == 0:
+            sp, R = data.xpos[scoop_id].copy(), data.xmat[scoop_id].reshape(3, 3).copy()
+            inside = 0
+            for n in cards:
+                loc = R.T @ (data.body(n).xpos - sp)
+                if -SCOOP["reach"] - 0.01 < loc[0] < BACK_X + 0.003 and abs(loc[1]) < SCOOP["mouth"] / 2 + 0.002 \
+                        and loc[2] > -SCOOP["drop"] - 0.01 and data.body(n).xpos[2] > 0.0015:
+                    inside += 1
+                    entry.setdefault(n, data.time)
+            if inside == len(cards) and clear_t is None:
+                clear_t = data.time
+            if "dump_tilt" in marks and data.time >= marks["dump_tilt"] - 0.001 and "seat" not in snaps:
+                snaps["seat"] = {n: (R.T @ (data.body(n).xpos - sp), R.T @ quat_to_mat(data.body(n).xquat)) for n in cards}
+        if "shoe_start" in marks and data.time >= marks["shoe_start"] and "shoe_done" not in snaps:
+            if abs(data.joint("shuttle").qpos[0] + SHOE["pitch"]) < 0.0005 and abs(data.joint("shuttle").qvel[0]) < 0.005:
+                snaps["shoe_done"] = data.time
         if step % every == 0:
             frames.append({
                 "t": round(data.time, 4),
                 "b": [[round(float(v), 5) for v in (*data.body(n).xpos, *data.body(n).xquat)] for n in tracked],
-                "c": {"vacuum": 1 if held["card"] else 0,
-                      **{a: round(float(data.ctrl[act_id[a]]), 4) for a in ("roller", "scoop", "padB")}},
+                "c": {"vacuum": 1 if held["card"] else 0, "clamp": 1 if fing else 0,
+                      **{a: round(float(data.ctrl[act_id[a]]), 4) for a in ("roller", "guide", "scoop", "pad", "flip", "feed", "feeder")}},
             })
 
-    # penetration: impacts (a card dropping into the bin) give one-step spikes; what matters
-    # physically is penetration that persists, so take the worst value held for 50 ms
     pen = np.asarray(pen_series)
     win = max(1, round(0.05 / dt))
     held_pen = np.lib.stride_tricks.sliding_window_view(pen, win).min(axis=1)
     k = int(held_pen.argmax())
-    k_pair = k + int(pen[k:k + win].argmin())
-    pen_info = {"held": float(held_pen[k]), "held_pair": pen_pairs[k_pair], "held_t": k * dt,
-                "peak": float(pen.max()), "peak_pair": pen_pairs[int(pen.argmax())]}
-    checks = evaluate(snaps, card_names, max_speed, pen_info)
-    checks.append({"name": "Köpük silindir ezilmesi < 3 mm", "ok": bool(max_foam < 0.003), "detail": f"en fazla {max_foam * 1000:.2f} mm"})
-    cap = PAD["x"] * PAD["y"] * 0.8 * 20_000 * 0.4   # sealed area inside the foam lip x 20 kPa x safety 0.4
-    checks.insert(0, {"name": "Vakum tutma kuvveti yeterli", "ok": bool(held["max_force"] < cap),
-                      "detail": f"gereken en fazla {held['max_force']:.3f} N (ivme dahil); 50×70 mm sızdırmaz alanda −20 kPa, %40 emniyetle {cap:.1f} N"})
-    geoms = export_geoms(model)
-    return {"meta": {"slow": slow, "fps": fps, "timestep": dt, "duration": round(t_end, 3), "mujoco": mujoco.__version__,
-                     "tracked": tracked, "cards": card_names},
-            "geoms": geoms, "frames": frames, "captions": script.captions, "checks": checks}
+    pair = pen_pairs[k + int(pen[k:k + win].argmin())]
+    pen_info = {"held": float(held_pen[k]), "held_pair": pair and (model.geom(pair[0]).name, model.geom(pair[1]).name),
+                "held_t": k * dt, "peak": float(pen.max())}
+    result = {"marks": marks, "release_snap": release_snap, "snaps": snaps, "clear_t": clear_t, "entry": entry,
+              "f_vac": held["f_vac"], "f_clamp": held["f_clamp"], "pen": pen_info, "foam": max_foam}
+    if t_stop is not None:
+        return {"raw": result, "data": data, "model": model, "frames": frames}
+    checks = evaluate(result, cards)
+    return {"meta": {"fps": fps, "timestep": dt, "duration": round(t_end, 3), "mujoco": mujoco.__version__,
+                     "tracked": tracked, "cards": cards,
+                     "marks": {k: v for k, v in marks.items() if k not in ("release", "flips")},
+                     "release": [round(r, 4) for r in marks["release"]], "flips": marks["flips"],
+                     "timing": timing_summary(result), "targets": TARGETS, "section": scoop_section(model)},
+            "geoms": export_geoms(model), "frames": frames, "captions": script.captions, "checks": checks}
 
 
-def evaluate(snaps, card_names, max_speed, pen) -> list[dict]:
+def scoop_section(model) -> dict:
+    """Side section of the scoop in the scoop (hinge) frame, mm, for the viewer's drawing."""
+    def xz(body):
+        p = model.body(body).pos
+        return [round(p[0] * 1000, 2), round(p[2] * 1000, 2)]
+
+    return {"floor": [[round(x * 1000, 2), round(z * 1000, 2)] for x, z, _ in profile_points()],
+            "hinge_in_tool": [round(v * 1000, 1) for v in (HINGE[0], HINGE[2])],
+            "roller": xz("roller") + [ROLLER["r"] * 1000], "guide": xz("guide") + [GUIDE["r"] * 1000],
+            "feeder": xz("feeder") + [FEEDER["r"] * 1000], "presser": xz("presser"),
+            "back_x": round(BACK_X * 1000, 2), "seat_z": round(SEAT_Z * 1000, 2), "card_w": CARD["w"] * 1000}
+
+
+def timing_summary(r):
+    m = r["marks"]
+    rel = m["release"]
+    cyc = [rel[0] - m["deal_start"]] + [b - a for a, b in zip(rel, rel[1:])]
+    t0 = m["cleanup_start"]
+    return {"deal_cycles": [round(c, 4) for c in cyc],
+            "clear": None if r["clear_t"] is None else round(r["clear_t"] - t0, 3),
+            "cleanup_total": round(m["dump"] - t0, 3),
+            "shoe": None if "shoe_done" not in r["snaps"] else round(r["snaps"]["shoe_done"] - m["shoe_start"], 3)}
+
+
+def evaluate(r, cards) -> list[dict]:
     out = []
+    plan = deal_plan()
+    tm = timing_summary(r)
 
     def check(name, ok, detail):
         out.append({"name": name, "ok": bool(ok), "detail": detail})
 
-    # placement
-    pos, q = snaps["place"]["card_deal"]
-    tx, ty, _ = spot_card(3, 0)
-    err = math.hypot(pos[0] - tx, pos[1] - ty) * 1000
-    normal_z = quat_to_mat(q)[2, 2]
-    check("Kart S4'e yerleşti (±3 mm)", err < 3.0 and pos[2] < 0.002, f"hata {err:.2f} mm, z {pos[2] * 1000:.2f} mm")
-    check("Yerleşen kart düz ve yüzü yukarı", normal_z > 0.999, f"yüzey normali z = {normal_z:.4f}")
+    cyc = tm["deal_cycles"]
+    worst = int(np.argmax(cyc))
+    check("Dağıtım < 650 ms (her kart)", max(cyc) < TARGETS["deal"],
+          f"en uzun {max(cyc) * 1000:.0f} ms (kart {worst + 1}), ortalama {np.mean(cyc) * 1000:.0f} ms; bırakmadan bırakmaya çevrim")
 
-    # flip
-    pos, q = snaps["flip"]["card_hole"]
+    errs, flat_bad, face_bad = [], [], []
+    for k, (name, x, y, yaw, layer, up) in enumerate(plan):
+        pos, q = r["release_snap"][k][name]
+        errs.append(math.hypot(pos[0] - x, pos[1] - y) * 1000)
+        nz = quat_to_mat(q)[2, 2]
+        if abs(nz) < 0.99:
+            flat_bad.append(name)
+        if (nz > 0) != up:
+            face_bad.append(name)
+    check("16 kart yerine kondu (±3 mm)", max(errs) < 3.0, f"en büyük hata {max(errs):.2f} mm")
+    check("Oyuncu kartları ve açık kart yüzü yukarı, hole card yüzü aşağı",
+          not flat_bad and not face_bad, "hepsi doğru ve düz" if not (flat_bad or face_bad) else f"eğik: {flat_bad}, yanlış yüz: {face_bad}")
+
+    hole = plan[-1][0]
+    pos, q = r["snaps"]["reveal"][hole]
     nz = quat_to_mat(q)[2, 2]
-    check("Hole card yüzü yukarı döndü", nz > 0.99, f"normal z = {nz:.3f}")
-    check("Açılan kart masada yatıyor", pos[2] < 0.002, f"z {pos[2] * 1000:.2f} mm, x {pos[0] * 1000:.0f} mm")
-    up_pos, _ = snaps["flip"]["card_up"]
-    check("Açık kart (up card) yerinden oynamadı", math.hypot(up_pos[0] - UP_CARD[0], up_pos[1] - UP_CARD[1]) < 0.002,
-          f"kayma {math.hypot(up_pos[0] - UP_CARD[0], up_pos[1] - UP_CARD[1]) * 1000:.2f} mm")
+    err = math.hypot(pos[0] - HOLE_CARD[0], pos[1] - HOLE_CARD[1]) * 1000
+    check("Hole card parmaklarla çevrildi: yüzü yukarı, yerinde", nz > 0.99 and err < 3.0,
+          f"normal z = {nz:.3f}, konum hatası {err:.2f} mm")
 
-    # sweep: every player card inside the scoop volume
-    sp, sq = snaps["sweep"]["_scoop"]
-    R = quat_to_mat(sq)
-    swept = [n for n in card_names if n.startswith("card_s") or n in ("card_deal", "card_up", "card_hole")]
-    inside = []
-    for n in swept:
-        p, _ = snaps["sweep"][n]
-        local = R.T @ (p - sp)
-        if -0.135 < local[0] < 0.005 and abs(local[1]) < 0.077 and -0.05 < local[2] < 0.02:
-            inside.append(n)
-    check("Süpürmede masadaki bütün kartlar faraşa girdi", len(inside) == len(swept), f"{len(inside)}/{len(swept)}")
+    cap_vac = PAD["x"] * PAD["y"] * 0.8 * 20_000 * 0.4
+    check("Vakum tutma kuvveti yeterli", r["f_vac"] < cap_vac,
+          f"gereken en fazla {r['f_vac']:.3f} N (45 m/s² dahil); 50×64 mm pedde −20 kPa, %40 emniyetle {cap_vac:.1f} N")
+    cap_clamp = 2.0 * 2 * 0.8 * 0.5
+    check("Parmak sıkma kuvveti yeterli", r["f_clamp"] < cap_clamp,
+          f"gereken en fazla {r['f_clamp']:.3f} N; 2 N yay × 2 yüzey × μ 0.8, %50 emniyetle {cap_clamp:.1f} N")
 
-    # dump: every swept card in the bin
+    clear = tm["clear"]
+    check("Masa temizliği < 5 s (16 kart faraşta)", clear is not None and clear < TARGETS["cleanup"],
+          f"{clear:.2f} s" if clear is not None else f"faraşa giren {len(r['entry'])}/16")
+
+    seat = r["snaps"].get("seat")
+    if seat:
+        loc = {n: seat[n][0] for n in cards}
+        on_seat = [n for n in cards if loc[n][2] > SEAT_Z - 0.003 and loc[n][0] > BACK_X - 0.08]
+        gaps = [BACK_X - (loc[n][0] + CARD["w"] / 2) for n in cards]
+        ang = []
+        for n in cards:
+            Rc = seat[n][1]
+            a = math.degrees(math.atan2(Rc[1, 0], Rc[0, 0])) % 180     # card x (short side) vs scoop depth axis
+            ang.append(min(a, 180 - a))
+        check("Kartlar oturakta hizalı deste oldu", len(on_seat) == len(cards) and max(gaps) < 0.008 and max(ang) < 8,
+              f"oturakta {len(on_seat)}/16; arka duvardan en uzak kart {max(gaps) * 1000:.1f} mm; açı sapması en fazla {max(ang):.1f}°")
+        # the two cards of a spot overlap on the felt and enter together (within 40 ms): they go in as one
+        # group, so the check is per group: every group must end up under everything that entered before it
+        order = sorted(r["entry"], key=lambda n: r["entry"][n])
+        groups = []
+        for n in order:
+            if groups and r["entry"][n] - r["entry"][groups[-1][-1]] < 0.04:
+                groups[-1].append(n)
+            else:
+                groups.append([n])
+        under = sum(1 for k in range(1, len(groups))
+                    if max(loc[n][2] for n in groups[k]) < min(loc[m][2] for g in groups[:k] for m in g))
+        check("Yeni kart destenin altına girdi (alttan besleme)", under == len(groups) - 1,
+              f"{under}/{len(groups) - 1} kart grubu (spot başına 1–2 kart) mevcut destenin altına girdi")
+
     bx, by = BIN["pos"]
     bw, bl = BIN["inner"]
-    in_bin = [n for n in swept if abs(snaps["end"][n][0][0] - bx) < bw / 2 and abs(snaps["end"][n][0][1] - by) < bl / 2
-              and snaps["end"][n][0][2] < BIN["top"]]
-    check("Boşaltmada bütün kartlar atık kutusuna düştü", len(in_bin) == len(swept), f"{len(in_bin)}/{len(swept)}")
-    left = [n for n in swept if n not in in_bin]
-    if left:
-        out[-1]["detail"] += " · dışarıda: " + ", ".join(f"{n}@({snaps['end'][n][0][0]:.3f},{snaps['end'][n][0][1]:.3f},{snaps['end'][n][0][2]:.3f})" for n in left)
+    end = r["snaps"]["dump"]
+    in_bin = [n for n in cards if abs(end[n][0][0] - bx) < bw / 2 and abs(end[n][0][1] - by) < bl / 2 and end[n][0][2] < BIN["top"]]
+    check("Boşaltma dahil temizlik < 5 s, 16 kart kutuda", len(in_bin) == len(cards) and tm["cleanup_total"] < TARGETS["cleanup"],
+          f"{tm['cleanup_total']:.2f} s, kutuda {len(in_bin)}/16")
 
-    check("Simülasyon kararlı (kart hızı < 3 m/s)", max_speed < 3.0, f"en yüksek kart hızı {max_speed:.2f} m/s")
+    shoe = tm["shoe"]
+    car = r["snaps"]["shoe_end"]["_carriage"]
+    check("Deste değişimi < 30 s", shoe is not None and shoe < TARGETS["shoe"],
+          f"{shoe:.2f} s; kaset B kart alma noktasında (hata {abs(car[0] + SHOE['pitch'] - SHOE['pos'][0]) * 1000:.2f} mm)"
+          if shoe is not None else "mekik yerine oturmadı")
+
+    pen = r["pen"]
     pair = pen["held_pair"]
     check("Kalıcı gömülme (50 ms) < 0.5 mm", pen["held"] < 0.0005,
           f"{pen['held'] * 1000:.2f} mm" + (f" ({pair[0]}–{pair[1]} @ {pen['held_t']:.2f} s)" if pair else "")
           + f"; tek adımlık çarpma tepe değeri {pen['peak'] * 1000:.2f} mm")
+    check("Köpük silindir ezilmesi < 3 mm", r["foam"] < 0.003, f"en fazla {r['foam'] * 1000:.2f} mm")
     return out
 
 
 def export_geoms(model) -> list[dict]:
-    """Every visible geom in its body frame; meshes (the convex scoop floor) go out as their bounding box."""
+    """Every visible geom in its body frame; meshes (scoop floor segments) go out as their bounding box."""
     out = []
     for g in range(model.ngeom):
         gtype = model.geom_type[g]
@@ -484,14 +714,16 @@ def export_geoms(model) -> list[dict]:
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--slow", type=float, default=2.0, help="stretch factor for the tool path (1 = design speed)")
     ap.add_argument("--out", default=str(OUT))
+    ap.add_argument("--fps", type=int, default=100)
     args = ap.parse_args()
-    result = run(args.slow, fps=30)
+    result = run(fps=args.fps)
     Path(args.out).parent.mkdir(parents=True, exist_ok=True)
     Path(args.out).write_text(json.dumps(result, separators=(",", ":")))
     for c in result["checks"]:
         print(("PASS " if c["ok"] else "FAIL ") + c["name"] + " — " + c["detail"])
+    tm = result["meta"]["timing"]
+    print("deal cycles ms:", [round(c * 1000) for c in tm["deal_cycles"]])
     print(f"frames {len(result['frames'])}, duration {result['meta']['duration']} s -> {args.out}")
     if not all(c["ok"] for c in result["checks"]):
         raise SystemExit(1)

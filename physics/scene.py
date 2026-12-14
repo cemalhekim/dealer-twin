@@ -1,14 +1,20 @@
-"""MuJoCo scene: table, shoe box, discard bin, playing cards and the end effector.
+"""MuJoCo scene: table, two-cassette shoe, discard bin, playing cards and the end effector.
 
 Frame: x right (dealer view), y towards the players, z up, metres, kg, N.
-The end effector (EOAT) is a free body welded to a mocap target: the arm is
-assumed to follow the scripted tool path (the weld keeps real velocities, so
-contacts on the moving scoop are damped correctly) (a SCARA with 5 kg payload carries a ~1 kg tool).
-Everything that touches a card is simulated with contacts and friction: pads on a
-voice-coil slide, vacuum as a switched weld (pad B to the card it touches), the
-scoop on a position-servo hinge, and a torque-limited foam intake roller on a
-sprung lift. The scoop does not collide with the felt: the lip height is set by
-the arm Z (0.6 mm into the felt nap).
+The end effector (EOAT) is a free body welded to a mocap target: the arm follows the
+scripted tool path and the weld keeps real velocities, so contacts are damped correctly.
+
+EOAT, everything in contact with the cards:
+  * one vacuum pad on a 45 mm linear Z axis (suction = switched weld pad->card)
+  * flipper: a feed slide (linear axis 2) carries a servo whose two fingers clamp the
+    card's short edge; the upper finger is spring-loaded (2 N). A cam on the slide holds
+    the jaw open while the fingers travel and releases it at the end of the stroke, so the
+    fingers never drag the card. Servo 180 deg about the card's long axis turns it over.
+  * scoop on a servo hinge: thin lip in the felt nap, ramp that flattens into a seat,
+    side walls that narrow from 150 mm to the 94 mm seat, a sprung foam intake roller
+    at the mouth, a sprung hold-down roller at the top of the ramp and a bottom feed roller: a new card is driven in under
+    the stack that already rests on the seat (bottom feed), the back wall squares it and a
+    sprung pressure plate on the stack keeps it from being thrown up and reshuffled.
 """
 from __future__ import annotations
 
@@ -17,30 +23,41 @@ import math
 # ----------------------------------------------------------------------------- design values
 
 CARD = {"w": 0.063, "l": 0.088, "t": 0.0003, "mass": 0.0018}
-FELT_TOP = 0.0
+N_CARDS = 16                                          # one round: 7 spots x 2 + dealer up + hole
 
-PLATE = {"x": 0.29, "y": 0.115, "t": 0.004}           # CFRP pad carrier
-PAD = {"x": 0.050, "y": 0.070, "t": 0.004, "pitch": 0.10, "hang": 0.021, "stroke": 0.040}
-HINGE = (-0.145, 0.0, -0.045)                          # scoop hinge in tool frame, on a 40 mm drop bracket
-SCOOP = {"reach": 0.125, "drop": 0.040, "width": 0.150, "wall_h": 0.030,
-         "lip_t": 0.0002, "floor_t": 0.004}
-ROLLER = {"r": 0.011, "len": 0.140, "at": (-0.111, -0.0245)}  # in hinge frame (x, z)
-FLOOR_ANGLE = math.atan2(SCOOP["drop"], SCOOP["reach"])      # ~17.7 deg
-LIP_IN_TOOL = (HINGE[0] - SCOOP["reach"], HINGE[2] - SCOOP["drop"])  # (-0.23, -0.045)
+PLATE = {"x": 0.29, "y": 0.115, "t": 0.004}           # CFRP carrier
+PAD = {"x": 0.050, "y": 0.064, "t": 0.004, "hang": 0.021, "stroke": 0.050}
+E_GRIP = 0.036     # pad extension at which the card plane meets the fingers
+E_CARRY = 0.045    # pad extension while carrying/placing: card 9 mm below the fingers
 
-SHOE = {"pos": (0.0, 0.25), "inner": (0.066, 0.092), "wall": 0.006, "top": 0.050, "stack_top": 0.051}
-BIN = {"pos": (0.45, 0.10), "inner": (0.12, 0.15), "wall": 0.005, "top": 0.080}
+FLIP = {"park_tip": 0.046, "grip_tip": 0.034, "finger_len": 0.020, "finger_w": 0.024,
+        "finger_t": 0.0015, "preload": 2.0, "gap": 0.0006}
+FLIP_FEED = FLIP["park_tip"] - FLIP["grip_tip"]       # 12 mm feed stroke
+Z_GRIP = -(PAD["hang"] + PAD["t"] + E_GRIP) - CARD["t"] / 2   # card mid-plane at the fingers (tool frame)
 
-# The lip is a thin spring-steel/PTFE edge run NAP metres down into the felt nap (cloth over foam);
-# the arm Z holds that height. The scoop does not collide with the felt, only with cards.
-NAP = 0.0006
+HINGE = (-0.145, 0.0, -0.045)                          # scoop hinge in the tool frame (40 mm drop bracket)
+# floor profile from the lip tip backwards: (length, angle deg). Steep at the mouth, flat seat at the back.
+# seat = 75 % of the 63 mm card; the other 25 % overhangs the curve and the ramp with ~3 mm under it
+PROFILE = [(0.014, 17.7), (0.050, 17.7), (0.006, 12.0), (0.006, 6.0), (0.047, 0.0)]
+SCOOP = {"reach": 0.1228, "drop": 0.030, "mouth": 0.150, "seat_w": 0.094, "wall_h": 0.030,
+         "lip_t": 0.0002, "floor_t": 0.004, "funnel": (0.030, 0.070), "cover_h": 0.015}
+ROLLER = {"r": 0.011, "len": 0.140, "s": 0.016}       # mouth roller; s = distance along the floor from the lip
+FEEDER = {"r": 0.006, "len": 0.080, "s": 0.071, "protrude": 0.0008}   # bottom feed roller under the overhang, 5 mm before the seat
+GUIDE = {"r": 0.006, "len": 0.100, "s": 0.050}                        # sprung hold-down roller at the top of the ramp
+LIP_IN_TOOL = (HINGE[0] - SCOOP["reach"], HINGE[2] - SCOOP["drop"])
+
+SHOE = {"pos": (0.0, 0.25), "inner": (0.066, 0.092), "wall": 0.006, "top": 0.050, "stack_top": 0.051,
+        "pitch": 0.105}                                # cassette B one pitch to +x; the shuttle swaps them
+BIN = {"pos": (0.45, -0.05), "inner": (0.12, 0.15), "wall": 0.005, "top": 0.080}
+
+NAP = 0.0006       # lip runs 0.6 mm into the felt nap; the scoop does not collide with the felt
 
 SPOT_R = 0.62
 SPOT_DEG = [-69, -46, -23, 0, 23, 46, 69]
 HOLE_CARD = (0.11, 0.42)
 UP_CARD = (-0.03, 0.42)
 
-FRICTION = {"felt": 0.55, "card": 0.30, "pad": 1.2, "lip": 0.10, "floor": 0.15, "roller": 1.5}
+FRICTION = {"felt": 0.55, "card": 0.30, "pad": 1.2, "lip": 0.10, "floor": 0.15, "roller": 1.5, "finger": 0.8}
 
 
 def spot_card(spot: int, index: int = 0) -> tuple[float, float, float]:
@@ -53,18 +70,82 @@ def spot_card(spot: int, index: int = 0) -> tuple[float, float, float]:
     return x, y, -th
 
 
+def profile_points():
+    """Floor top line in the hinge frame (x towards the back, z up) from the lip tip, with arc length s."""
+    x, z, s = -SCOOP["reach"], -SCOOP["drop"], 0.0
+    pts = [(x, z, s)]
+    for length, deg in PROFILE:
+        a = math.radians(deg)
+        x += length * math.cos(a)
+        z += length * math.sin(a)
+        s += length
+        pts.append((x, z, s))
+    return pts
+
+
+def floor_at(s: float):
+    """(x, z, angle) of the floor top line at arc length s from the lip (hinge frame)."""
+    pts = profile_points()
+    for (x0, z0, s0), (x1, z1, s1), (_, deg) in zip(pts, pts[1:], PROFILE):
+        if s <= s1 or s1 == pts[-1][2]:
+            u = (s - s0) / (s1 - s0)
+            return x0 + (x1 - x0) * u, z0 + (z1 - z0) * u, math.radians(deg)
+    raise ValueError(s)
+
+
+def half_width(s: float) -> float:
+    a, b = SCOOP["funnel"]
+    if s <= a:
+        return SCOOP["mouth"] / 2
+    if s >= b:
+        return SCOOP["seat_w"] / 2
+    u = (s - a) / (b - a)
+    return SCOOP["mouth"] / 2 + (SCOOP["seat_w"] / 2 - SCOOP["mouth"] / 2) * u
+
+
+KNEE_S = sum(length for length, _ in PROFILE[:-1])
+SEAT_Z = profile_points()[-1][1]                       # seat top in the hinge frame
+BACK_X = profile_points()[-1][0]
+
+
+def lip_offset(phi):
+    """Lip tip (x, z) in the tool frame with the scoop hinge at `phi` rad (positive lifts the lip)."""
+    ox = HINGE[0] - SCOOP["reach"] * math.cos(phi) - SCOOP["drop"] * math.sin(phi)
+    oz = HINGE[2] + SCOOP["reach"] * math.sin(phi) - SCOOP["drop"] * math.cos(phi)
+    return ox, oz
+
+
 # ----------------------------------------------------------------------------- MJCF
 
 
+def _f(v):
+    return " ".join(f"{x:.6f}" for x in v)
+
+
 def _box(name, pos, half, rgba, cls="", extra=""):
-    p = " ".join(f"{v:.6f}" for v in pos)
-    h = " ".join(f"{v:.6f}" for v in half)
     c = f' class="{cls}"' if cls else ""
-    return f'<geom name="{name}" type="box" pos="{p}" size="{h}" rgba="{rgba}"{c} {extra}/>'
+    return f'<geom name="{name}" type="box" pos="{_f(pos)}" size="{_f(half)}" rgba="{rgba}"{c} {extra}/>'
 
 
-def build_mjcf(table_cards: list[tuple[str, float, float, float, bool]]) -> str:
-    """table_cards: (name, x, y, yaw, face_up) for cards lying on the felt at t=0."""
+def _qy(a):
+    """Rotation of `a` rad about +y (MuJoCo w x y z)."""
+    return (math.cos(a / 2), 0.0, math.sin(a / 2), 0.0)
+
+
+def _qz(a):
+    return (math.cos(a / 2), 0.0, 0.0, math.sin(a / 2))
+
+
+def shoe_cards() -> list[tuple[str, float, float, float]]:
+    """The round's cards stacked face up in cassette A: (name, x, y, z); c01 on top (dealt first)."""
+    sx, sy = SHOE["pos"]
+    t = CARD["t"]
+    base = SHOE["stack_top"] - N_CARDS * t             # static stack top under the dynamic cards
+    return [(f"c{k + 1:02d}", sx, sy, base + (N_CARDS - 1 - k) * t + t / 2 + 0.00002 * (N_CARDS - k))
+            for k in range(N_CARDS)]
+
+
+def build_mjcf() -> str:
     c = CARD
     hc = (c["w"] / 2, c["l"] / 2, c["t"] / 2)
     sx, sy = SHOE["pos"]
@@ -73,17 +154,28 @@ def build_mjcf(table_cards: list[tuple[str, float, float, float, bool]]) -> str:
     bx, by = BIN["pos"]
     bw, bl = BIN["inner"]
     bwall = BIN["wall"]
+    dyn_base = SHOE["stack_top"] - N_CARDS * c["t"]
+
+    def cassette(tag, dx, stack_top):
+        col = "0.12 0.12 0.13 1"
+        return "".join([
+            _box(f"{tag}_wall_l", (dx - iw / 2 - w / 2, 0, SHOE["top"] / 2), (w / 2, il / 2 + w, SHOE["top"] / 2), col, "hard"),
+            _box(f"{tag}_wall_r", (dx + iw / 2 + w / 2, 0, SHOE["top"] / 2), (w / 2, il / 2 + w, SHOE["top"] / 2), col, "hard"),
+            _box(f"{tag}_wall_f", (dx, il / 2 + w / 2, SHOE["top"] / 2), (iw / 2, w / 2, SHOE["top"] / 2), col, "hard"),
+            _box(f"{tag}_wall_b", (dx, -il / 2 - w / 2, SHOE["top"] / 2), (iw / 2, w / 2, SHOE["top"] / 2), col, "hard"),
+            _box(f"{tag}_stack", (dx, 0, stack_top / 2), (c["w"] / 2, c["l"] / 2, stack_top / 2), "0.93 0.91 0.85 1", "hard"),
+        ])
+
+    carriage = (
+        f'<body name="carriage" pos="{sx} {sy} 0">'
+        f'<joint name="shuttle" type="slide" axis="1 0 0" range="-{SHOE["pitch"]} 0" damping="20" armature="0.5"/>'
+        + cassette("cassA", 0.0, dyn_base)
+        + cassette("cassB", SHOE["pitch"], SHOE["stack_top"])
+        + _box("rail", (SHOE["pitch"] / 2 - 0.05, 0, 0.002), (SHOE["pitch"] / 2 + 0.09, 0.03, 0.002), "0.3 0.3 0.33 1", "ghost", 'mass="0.5"')
+        + '</body>')
 
     statics = [
-        # felt: soft contact so a pressed lip can sink ~0.5 mm into the cloth
         '<geom name="felt" type="plane" pos="0 0.45 0" size="1.0 0.6 0.01" rgba="0.06 0.36 0.24 1" class="felt"/>',
-        # shoe box walls and the card stack under the top card
-        _box("shoe_wall_l", (sx - iw / 2 - w / 2, sy, SHOE["top"] / 2), (w / 2, il / 2 + w, SHOE["top"] / 2), "0.12 0.12 0.13 1", "hard"),
-        _box("shoe_wall_r", (sx + iw / 2 + w / 2, sy, SHOE["top"] / 2), (w / 2, il / 2 + w, SHOE["top"] / 2), "0.12 0.12 0.13 1", "hard"),
-        _box("shoe_wall_f", (sx, sy + il / 2 + w / 2, SHOE["top"] / 2), (iw / 2, w / 2, SHOE["top"] / 2), "0.12 0.12 0.13 1", "hard"),
-        _box("shoe_wall_b", (sx, sy - il / 2 - w / 2, SHOE["top"] / 2), (iw / 2, w / 2, SHOE["top"] / 2), "0.12 0.12 0.13 1", "hard"),
-        _box("shoe_stack", (sx, sy, (SHOE["stack_top"] - c["t"]) / 2), (c["w"] / 2, c["l"] / 2, (SHOE["stack_top"] - c["t"]) / 2), "0.93 0.91 0.85 1", "hard"),
-        # discard bin
         _box("bin_floor", (bx, by, 0.006), (bw / 2, bl / 2, 0.006), "0.23 0.16 0.10 1", "hard"),
         _box("bin_wall_l", (bx - bw / 2 - bwall / 2, by, BIN["top"] / 2), (bwall / 2, bl / 2 + bwall, BIN["top"] / 2), "0.30 0.21 0.13 1", "hard"),
         _box("bin_wall_r", (bx + bw / 2 + bwall / 2, by, BIN["top"] / 2), (bwall / 2, bl / 2 + bwall, BIN["top"] / 2), "0.30 0.21 0.13 1", "hard"),
@@ -91,88 +183,150 @@ def build_mjcf(table_cards: list[tuple[str, float, float, float, bool]]) -> str:
         _box("bin_wall_b", (bx, by - bl / 2 - bwall / 2, BIN["top"] / 2), (bw / 2, bwall / 2, BIN["top"] / 2), "0.30 0.21 0.13 1", "hard"),
     ]
 
-    cards = []
-    cards.append(("card_deal", sx, sy, 0.0, SHOE["stack_top"] - c["t"] + c["t"] / 2 + 0.00002, True))
-    for name, x, y, yaw, up, *layer in table_cards:   # optional layer index stacks fanned cards
-        k = layer[0] if layer else 0
-        cards.append((name, x, y, yaw, c["t"] / 2 + k * c["t"] + 0.00002, up))
-    card_xml = []
-    for name, x, y, yaw, z, up in cards:
-        # face_up: the printed face is the +z side of the box; face down = rolled 180 deg about y
-        if up:
-            q = (math.cos(yaw / 2), 0, 0, math.sin(yaw / 2))
-        else:
-            q = _qmul((math.cos(yaw / 2), 0, 0, math.sin(yaw / 2)), (0, 0, 1, 0))
-        card_xml.append(
-            f'<body name="{name}" pos="{x:.6f} {y:.6f} {z:.6f}" quat="{q[0]:.6f} {q[1]:.6f} {q[2]:.6f} {q[3]:.6f}">'
-            f'<freejoint/>'
-            f'<geom name="{name}_g" type="box" size="{hc[0]} {hc[1]} {hc[2]}" mass="{c["mass"]}" class="cardc" rgba="0.95 0.94 0.90 1"/>'
-            f'</body>')
+    cards = shoe_cards()
+    card_xml = "".join(
+        f'<body name="{n}" pos="{x:.6f} {y:.6f} {z:.6f}"><freejoint/>'
+        f'<geom name="{n}_g" type="box" size="{_f(hc)}" mass="{c["mass"]}" class="cardc" rgba="0.95 0.94 0.90 1"/></body>'
+        for n, x, y, z in cards)
 
-    # ---- end effector, tool frame = plate centre
-    pads = []
-    for tag, px in (("A", PAD["pitch"]), ("B", 0.0), ("C", -PAD["pitch"])):
-        pads.append(
-            f'<geom name="coil{tag}" type="cylinder" pos="{px} 0 0.013" size="0.013 0.011" rgba="0.55 0.56 0.6 1" class="tool"/>'
-            f'<body name="pad{tag}" pos="{px} 0 {-PAD["hang"]}">'
-            f'<joint name="z{tag}" type="slide" axis="0 0 -1" range="0 {PAD["stroke"]}" damping="2" armature="0.05"/>'
-            f'<geom name="rod{tag}" type="cylinder" pos="0 0 0.010" size="0.004 0.010" rgba="0.7 0.7 0.72 1" class="ghost" mass="0.01"/>'
-            # hood: opaque cover 2 mm above the pad face, larger than the card, hides the face from cameras
-            f'<geom name="hood{tag}" type="box" pos="0 0 -0.0015" size="0.036 0.049 0.0005" rgba="0.1 0.1 0.11 1" class="ghost"/>'
-            f'<geom name="pad{tag}_g" type="box" pos="0 0 {-PAD["t"] / 2 + 0.0}" size="{PAD["x"] / 2} {PAD["y"] / 2} {PAD["t"] / 2}" rgba="0.15 0.15 0.17 1" class="pad" mass="0.02"/>'
-            f'</body>')
-
-    ang = FLOOR_ANGLE
-    up = (math.cos(ang), math.sin(ang))          # up-slope direction (towards the hinge), xz
-    nrm = (-math.sin(ang), math.cos(ang))        # plate normal, pointing up
-    lip0 = (-SCOOP["reach"], -SCOOP["drop"])     # lip point in the hinge frame (top surface line)
-    fl = math.hypot(SCOOP["reach"], SCOOP["drop"])
-    lip_len = 0.014
-    qf = (math.cos(-ang / 2), 0, math.sin(-ang / 2), 0)  # box +x along the up-slope direction
-
-    def on_line(d0, d1, t):
-        """Centre of a plate whose top face lies on the floor line from d0 to d1 (metres from the lip)."""
-        m = (d0 + d1) / 2
-        return (lip0[0] + up[0] * m - nrm[0] * t / 2, 0.0, lip0[1] + up[1] * m - nrm[1] * t / 2), (d1 - d0) / 2
-
-    floor_c, floor_h = on_line(lip_len, fl, SCOOP["floor_t"])
-    lip_c, lip_h = on_line(0.0, lip_len, SCOOP["lip_t"])
-    wall_y = SCOOP["width"] / 2 + 0.001
-    rx, rz = ROLLER["at"]
-    scoop = (
-        f'<body name="scoop" pos="{HINGE[0]} {HINGE[1]} {HINGE[2]}">'
-        f'<joint name="hinge" type="hinge" axis="0 1 0" range="-1.05 1.05" damping="0.08" armature="0.002"/>'
-        f'<geom name="servo" type="cylinder" pos="0 {wall_y + 0.012} 0" quat="0.7071 0.7071 0 0" size="0.012 0.010" rgba="0.2 0.2 0.22 1" class="ghost" mass="0.06"/>'
-        # floor as a convex mesh: MuJoCo's box-box routine lets 0.3 mm cards sink into a moving plate
-        + f'<geom name="floor" type="mesh" mesh="floor_m" pos="{floor_c[0]:.6f} 0 {floor_c[2]:.6f}" quat="{qf[0]:.6f} {qf[1]:.6f} {qf[2]:.6f} {qf[3]:.6f}" rgba="0.82 0.55 0.18 1" class="scoopc" mass="0.05"/>'
-        + _box("lip", lip_c, (lip_h, SCOOP["width"] / 2, SCOOP["lip_t"] / 2), "0.96 0.96 0.96 1", "lipc", f'quat="{qf[0]:.6f} {qf[1]:.6f} {qf[2]:.6f} {qf[3]:.6f}" mass="0.005"')
-        + _box("wall_l", (-SCOOP["reach"] / 2 + 0.004, -wall_y, -SCOOP["drop"] / 2 + 0.012), (SCOOP["reach"] / 2 - 0.004, 0.001, SCOOP["wall_h"] / 2 + 0.010), "0.82 0.55 0.18 0.55", "scoopc", 'mass="0.01"')
-        + _box("wall_r", (-SCOOP["reach"] / 2 + 0.004, wall_y, -SCOOP["drop"] / 2 + 0.012), (SCOOP["reach"] / 2 - 0.004, 0.001, SCOOP["wall_h"] / 2 + 0.010), "0.82 0.55 0.18 0.55", "scoopc", 'mass="0.01"')
-        + _box("back", (-0.003, 0, 0.0095), (0.002, SCOOP["width"] / 2, 0.0155), "0.82 0.55 0.18 1", "scoopc", 'mass="0.01"')
-        # roller on a sprung rocker: rests on the floor with a light preload, lifts up to 6 mm to let a card stack pass
-        + f'<body name="roller" pos="{rx} 0 {rz}">'
-          f'<joint name="lift" type="slide" axis="{-math.sin(ang):.5f} 0 {math.cos(ang):.5f}" range="0 0.006" stiffness="60" springref="-0.004" damping="0.4"/>'
-          f'<joint name="spin" type="hinge" axis="0 1 0" damping="0.0005" armature="0.0001"/>'
-          f'<geom name="roller_g" type="cylinder" quat="0.7071 0.7071 0 0" size="{ROLLER["r"]} {ROLLER["len"] / 2}" rgba="0.95 0.85 0.25 1" class="rollerc" mass="0.01"/>'
-          f'</body>'
-        + f'<geom name="motor" type="cylinder" pos="{rx} {wall_y + 0.016} {rz}" quat="0.7071 0.7071 0 0" size="0.009 0.014" rgba="0.25 0.25 0.28 1" class="ghost" mass="0.03"/>'
+    # ---- single vacuum pad (gravity-compensated: its axis holds position)
+    pad = (
+        '<geom name="coil" type="cylinder" pos="0 0 0.013" size="0.016 0.011" rgba="0.55 0.56 0.6 1" class="tool"/>'
+        f'<body name="pad" pos="0 0 {-PAD["hang"]}" gravcomp="1">'
+        f'<joint name="zpad" type="slide" axis="0 0 -1" range="0 {PAD["stroke"]}" damping="4" armature="0.05"/>'
+        '<geom name="rod" type="cylinder" pos="0 0 0.010" size="0.005 0.010" rgba="0.7 0.7 0.72 1" class="ghost" mass="0.02"/>'
+        # hood hides the card face while carried; it stops short of the short edges, where the fingers grip
+        '<geom name="hood" type="box" pos="0 0 -0.0015" size="0.036 0.032 0.0005" rgba="0.1 0.1 0.11 1" class="ghost"/>'
+        f'<geom name="pad_g" type="box" pos="0 0 {-PAD["t"] / 2}" size="{PAD["x"] / 2} {PAD["y"] / 2} {PAD["t"] / 2}" rgba="0.15 0.15 0.17 1" class="pad" mass="0.03"/>'
         '</body>')
 
+    # ---- flipper: feed slide (-y, towards the card) -> servo rotor (axis y, card mid-plane) -> two fingers
+    F = FLIP
+    ft, fl, fw, gap = F["finger_t"], F["finger_len"], F["finger_w"], F["gap"]
+    root_y = F["park_tip"] + fl
+    cham_a, cham_len = math.radians(25), 0.003
+    lower_c = (0, -fl / 2 + cham_len / 2, -c["t"] / 2 - gap - ft / 2)
+    # lead-in chamfers: the lower finger tip bends down, the upper one up (+-1.2 mm capture range)
+    low_cham_c = (0, -fl + cham_len / 2 - 0.0003,
+                  -c["t"] / 2 - gap - ft / 2 * math.cos(cham_a) - cham_len / 2 * math.sin(cham_a))
+    up_c = (0, -fl / 2 + 0.002, -c["t"] / 2 - gap + ft / 2)   # at rest it lies on the lower finger: any card lifts it
+    cham_c = (0, -fl + cham_len / 2 - 0.0003,
+              -c["t"] / 2 - gap + ft / 2 * math.cos(cham_a) + cham_len / 2 * math.sin(cham_a))
+    stiff = 2000.0
+    flipper = (
+        f'<body name="feed" pos="0 {root_y:.6f} {Z_GRIP:.6f}" gravcomp="1">'
+        f'<joint name="feed" type="slide" axis="0 -1 0" range="0 {FLIP_FEED + 0.001:.4f}" damping="3" armature="0.02" solreflimit="0.001 1"/>'
+        '<geom name="feed_rail" type="box" pos="0 0.022 0.030" size="0.008 0.030 0.004" rgba="0.45 0.46 0.5 1" class="ghost" mass="0.04"/>'
+        '<geom name="servo_f" type="box" pos="0 0.016 0" size="0.012 0.012 0.010" rgba="0.18 0.18 0.2 1" class="ghost" mass="0.04"/>'
+        '<body name="rotor" pos="0 0 0" gravcomp="1">'
+        '<joint name="flip" type="hinge" axis="0 1 0" damping="0.002" armature="0.0002"/>'
+        '<geom name="horn" type="cylinder" pos="0 0.002 0" quat="0.7071 0.7071 0 0" size="0.009 0.002" rgba="0.85 0.85 0.88 1" class="ghost" mass="0.005"/>'
+        + _box("finger_lo", lower_c, (fw / 2, fl / 2 - cham_len / 2, ft / 2), "0.85 0.35 0.15 1", "fingerc", 'mass="0.004"')
+        + _box("finger_lo_cham", low_cham_c, (fw / 2, cham_len / 2, ft / 2), "0.85 0.35 0.15 1", "fingerc",
+               f'quat="{_f((math.cos(cham_a / 2), math.sin(cham_a / 2), 0, 0))}" mass="0.001"')
+        + '<body name="finger_up" pos="0 0 0" gravcomp="1">'
+          f'<joint name="clamp" type="slide" axis="0 0 1" range="0 0.003" stiffness="{stiff}" springref="{-F["preload"] / stiff:.6f}" damping="0.3" armature="0.001" solreflimit="0.0005 1" solimplimit="0.99 0.999 0.0001"/>'
+        + _box("finger_up_g", up_c, (fw / 2, fl / 2 - 0.002, ft / 2), "0.95 0.55 0.2 1", "fingerc", 'mass="0.003"')
+        + _box("finger_cham", cham_c, (fw / 2, cham_len / 2, ft / 2), "0.95 0.55 0.2 1", "fingerc",
+               f'quat="{_f((math.cos(-cham_a / 2), math.sin(-cham_a / 2), 0, 0))}" mass="0.001"')
+        + '</body></body></body>')
+
+    # ---- scoop
+    pts = profile_points()
+    meshes, floor_geoms = [], []
+    ft_ = SCOOP["floor_t"]
+    for k, ((x0, z0, s0), (x1, z1, s1), (length, deg)) in enumerate(zip(pts, pts[1:], PROFILE)):
+        if k == 0:
+            continue                                   # the first 14 mm is the lip
+        a = math.radians(deg)
+        hw = max(half_width(s0), half_width(s1)) - 0.001
+        hx = length / 2 + (0.0012 if k < len(PROFILE) - 1 else 0.0)   # overlap closes the joints
+        verts = " ".join(f"{sx_ * hx:.6f} {sy_ * hw:.6f} {sz_ * ft_ / 2:.6f}" for sx_ in (-1, 1) for sy_ in (-1, 1) for sz_ in (-1, 1))
+        meshes.append(f'<mesh name="floor{k}_m" vertex="{verts}"/>')
+        nx, nz = -math.sin(a), math.cos(a)
+        cx, cz = (x0 + x1) / 2 - nx * ft_ / 2, (z0 + z1) / 2 - nz * ft_ / 2
+        floor_geoms.append(f'<geom name="floor{k}" type="mesh" mesh="floor{k}_m" pos="{cx:.6f} 0 {cz:.6f}" quat="{_f(_qy(-a))}" rgba="0.82 0.55 0.18 1" class="scoopc" mass="0.015"/>')
+    (lx0, lz0, _), (lx1, lz1, _) = pts[0], pts[1]
+    a0 = math.radians(PROFILE[0][1])
+    lip = _box("lip", ((lx0 + lx1) / 2 + math.sin(a0) * SCOOP["lip_t"] / 2, 0, (lz0 + lz1) / 2 - math.cos(a0) * SCOOP["lip_t"] / 2),
+               (PROFILE[0][0] / 2, SCOOP["mouth"] / 2, SCOOP["lip_t"] / 2), "0.96 0.96 0.96 1", "lipc", f'quat="{_f(_qy(-a0))}" mass="0.005"')
+
+    # side walls: straight at the mouth, a funnel, straight along the seat
+    walls = []
+    a_s, b_s = SCOOP["funnel"]
+    xa, za, _ = floor_at(a_s)
+    xb, zb, _ = floor_at(b_s)
+    z_hi = SEAT_Z + SCOOP["wall_h"]
+    z_lo0 = za - 0.002                                 # 7 mm above the felt at the lip: cards outside the mouth pass under
+    col = "0.82 0.55 0.18 0.55"
+    for side in (-1, 1):
+        sg = "l" if side < 0 else "r"
+        hm, hs = SCOOP["mouth"] / 2 + 0.001, SCOOP["seat_w"] / 2 + 0.001
+        walls.append(_box(f"wall_{sg}0", ((lx0 + xa) / 2, side * hm, (z_lo0 + z_hi) / 2), ((xa - lx0) / 2, 0.001, (z_hi - z_lo0) / 2), col, "scoopc", 'mass="0.005"'))
+        ln = math.hypot(xb - xa, hs - hm)
+        ang = math.atan2(side * (hs - hm), xb - xa)
+        walls.append(_box(f"wall_{sg}1", ((xa + xb) / 2, side * (hm + hs) / 2, (za - 0.008 + z_hi) / 2), (ln / 2 + 0.001, 0.001, (z_hi - za + 0.008) / 2), col, "scoopc", f'quat="{_f(_qz(ang))}" mass="0.005"'))
+        walls.append(_box(f"wall_{sg}2", ((xb + BACK_X) / 2, side * hs, (zb - 0.008 + z_hi) / 2), ((BACK_X - xb) / 2, 0.001, (z_hi - zb + 0.008) / 2), col, "scoopc", 'mass="0.005"'))
+    # pressure plate over the seat (not over the 25 % overhang): rests on the stack with 0.25-0.4 N and rises
+    # with it, so a card fed in underneath cannot throw the stack up and reshuffle it
+    px0 = BACK_X - CARD["w"] + 0.004               # over the whole card, overhang included
+    presser = (
+        f'<body name="presser" pos="{(px0 + BACK_X) / 2:.6f} 0 {SEAT_Z + 0.0006 + 0.001:.6f}">'
+        f'<joint name="press" type="slide" axis="0 0 1" range="0 {SCOOP["cover_h"]}" stiffness="30" springref="-0.008" damping="5" solreflimit="0.002 1"/>'
+        + _box("presser_g", (0, 0, 0), ((BACK_X - px0) / 2 - 0.001, SCOOP["seat_w"] / 2 - 0.004, 0.001), "0.82 0.55 0.18 0.45", "scoopc", 'mass="0.01"')
+        # lead-in: the front edge bends up 30 deg so a card never meets the plate's edge face
+        + _box("presser_lead", (-(BACK_X - px0) / 2 - 0.0035, 0, 0.0018), (0.004, SCOOP["seat_w"] / 2 - 0.004, 0.001), "0.82 0.55 0.18 0.45", "scoopc",
+               f'quat="{_f(_qy(math.radians(30)))}" mass="0.002"')
+        + '</body>')
+    back = _box("back", (BACK_X + 0.002, 0, (SEAT_Z - 0.008 + z_hi) / 2), (0.002, SCOOP["seat_w"] / 2 + 0.002, (z_hi - SEAT_Z + 0.008) / 2), "0.82 0.55 0.18 1", "scoopc", 'mass="0.01"')
+
+    rx, rz, ra = floor_at(ROLLER["s"])
+    rnx, rnz = -math.sin(ra), math.cos(ra)
+    rcx, rcz = rx + rnx * (ROLLER["r"] - 0.0005), rz + rnz * (ROLLER["r"] - 0.0005)
+    gx, gz, ga = floor_at(GUIDE["s"])
+    gnx, gnz = -math.sin(ga), math.cos(ga)
+    gcx, gcz = gx + gnx * (GUIDE["r"] - 0.0003), gz + gnz * (GUIDE["r"] - 0.0003)
+    fx, fz, fa = floor_at(FEEDER["s"])
+    fnx, fnz = -math.sin(fa), math.cos(fa)
+    fcx, fcz = fx - fnx * (FEEDER["r"] - FEEDER["protrude"]), fz - fnz * (FEEDER["r"] - FEEDER["protrude"])
+    hs = SCOOP["seat_w"] / 2 + 0.002
+    scoop = (
+        f'<body name="scoop" pos="{_f(HINGE)}">'
+        '<joint name="hinge" type="hinge" axis="0 1 0" range="-1.1 1.1" damping="0.08" armature="0.002"/>'
+        f'<geom name="servo" type="cylinder" pos="{BACK_X + 0.004:.6f} {SCOOP["mouth"] / 2 + 0.014:.6f} 0" quat="0.7071 0.7071 0 0" size="0.012 0.010" rgba="0.2 0.2 0.22 1" class="ghost" mass="0.06"/>'
+        + "".join(floor_geoms) + lip + "".join(walls) + back + presser
+        + f'<body name="roller" pos="{rcx:.6f} 0 {rcz:.6f}">'
+          f'<joint name="lift" type="slide" axis="{rnx:.5f} 0 {rnz:.5f}" range="0 0.006" stiffness="60" springref="-0.004" damping="2.0" solreflimit="0.002 1"/>'
+          '<joint name="spin" type="hinge" axis="0 1 0" damping="0.000002" armature="0.000002"/>'
+          f'<geom name="roller_g" type="cylinder" quat="0.7071 0.7071 0 0" size="{ROLLER["r"]} {ROLLER["len"] / 2}" rgba="0.95 0.85 0.25 1" class="rollerc" mass="0.01"/>'
+          '</body>'
+        + f'<geom name="motor" type="cylinder" pos="{rcx:.6f} {SCOOP["mouth"] / 2 + 0.016:.6f} {rcz:.6f}" quat="0.7071 0.7071 0 0" size="0.009 0.014" rgba="0.25 0.25 0.28 1" class="ghost" mass="0.03"/>'
+        # hold-down roller: keeps a card that leaves the ramp at speed on the floor, so it enters under the stack
+        + f'<body name="guide" pos="{gcx:.6f} 0 {gcz:.6f}">'
+          f'<joint name="glift" type="slide" axis="{gnx:.5f} 0 {gnz:.5f}" range="0 0.008" stiffness="40" springref="-0.004" damping="1.0" solreflimit="0.002 1"/>'
+          '<joint name="gspin" type="hinge" axis="0 1 0" damping="0.000001" armature="0.000001"/>'
+          f'<geom name="guide_g" type="cylinder" quat="0.7071 0.7071 0 0" size="{GUIDE["r"]} {GUIDE["len"] / 2}" rgba="0.95 0.85 0.25 1" class="rollerc" mass="0.006"/>'
+          '</body>'
+        + f'<body name="feeder" pos="{fcx:.6f} 0 {fcz:.6f}">'
+          '<joint name="feed_spin" type="hinge" axis="0 1 0" damping="0.000001" armature="0.000001"/>'
+          f'<geom name="feeder_g" type="cylinder" quat="0.7071 0.7071 0 0" size="{FEEDER["r"]} {FEEDER["len"] / 2}" rgba="0.2 0.2 0.22 1" class="feederc" mass="0.006"/>'
+          '</body>'
+        + f'<geom name="feed_motor" type="cylinder" pos="{fcx:.6f} {-(hs + 0.012):.6f} {fcz:.6f}" quat="0.7071 0.7071 0 0" size="0.007 0.010" rgba="0.25 0.25 0.28 1" class="ghost" mass="0.02"/>'
+        + '</body>')
+
     tool = (
-        '<body name="tool_target" mocap="true" pos="-0.25 0.30 0.12"/>'
-        '<body name="tool" pos="-0.25 0.30 0.12" gravcomp="1"><freejoint name="tool_free"/>'
+        '<body name="tool_target" mocap="true" pos="0 0.25 0.16"/>'
+        '<body name="tool" pos="0 0.25 0.16" gravcomp="1"><freejoint name="tool_free"/>'
         + _box("plate", (0, 0, 0), (PLATE["x"] / 2, PLATE["y"] / 2, PLATE["t"] / 2), "0.13 0.13 0.15 1", "tool")
         + '<geom name="flange" type="cylinder" pos="0 0 0.012" size="0.028 0.008" rgba="0.6 0.6 0.62 1" class="ghost"/>'
         + '<geom name="quill" type="cylinder" pos="0 0 0.12" size="0.010 0.10" rgba="0.75 0.75 0.78 1" class="ghost"/>'
         + _box("manifold", (0.05, -0.040, 0.010), (0.020, 0.010, 0.006), "0.35 0.35 0.4 1", "ghost")
-        + _box("bracket_l", (HINGE[0], -(SCOOP["width"] / 2 + 0.024), HINGE[2] / 2), (0.010, 0.003, -HINGE[2] / 2 + 0.004), "0.45 0.46 0.5 1", "ghost")
-        + _box("bracket_r", (HINGE[0], (SCOOP["width"] / 2 + 0.024), HINGE[2] / 2), (0.010, 0.003, -HINGE[2] / 2 + 0.004), "0.45 0.46 0.5 1", "ghost")
-        + "".join(pads) + scoop + '</body>')
+        + _box("flip_bracket", (0, root_y + 0.034, Z_GRIP / 2 + 0.014), (0.008, 0.004, -Z_GRIP / 2 - 0.012), "0.45 0.46 0.5 1", "ghost")
+        + _box("bracket_l", (HINGE[0], -(SCOOP["mouth"] / 2 + 0.024), HINGE[2] / 2), (0.010, 0.003, -HINGE[2] / 2 + 0.004), "0.45 0.46 0.5 1", "ghost")
+        + _box("bracket_r", (HINGE[0], (SCOOP["mouth"] / 2 + 0.024), HINGE[2] / 2), (0.010, 0.003, -HINGE[2] / 2 + 0.004), "0.45 0.46 0.5 1", "ghost")
+        + pad + flipper + scoop + '</body>')
 
-    # suction: a weld from pad B to a card, switched on only while the vacuum is on and the pad touches the card
-    hx_, hy_, hz_ = floor_h, SCOOP["width"] / 2, SCOOP["floor_t"] / 2
-    floor_vertices = " ".join(f"{sx_ * hx_:.6f} {sy_ * hy_:.6f} {sz_ * hz_:.6f}" for sx_ in (-1, 1) for sy_ in (-1, 1) for sz_ in (-1, 1))
-    weld_xml = "".join(f'<weld name="vac_{n}" body1="padB" body2="{n}" active="false" solref="0.002 1" solimp="0.95 0.99 0.001"/>'
+    weld_xml = "".join(f'<weld name="vac_{n}" body1="pad" body2="{n}" active="false" solref="0.002 1" solimp="0.95 0.99 0.001"/>'
                        for n, *_ in cards)
     return f"""<mujoco model="dealer_eoat">
   <compiler angle="radian" autolimits="true"/>
@@ -186,26 +340,35 @@ def build_mjcf(table_cards: list[tuple[str, float, float, float, bool]]) -> str:
     <default class="cardc"><geom friction="{FRICTION['card']} 0.002 0.0001" condim="4" contype="1" conaffinity="7"/></default>
     <default class="tool"><geom friction="0.3 0.005 0.0001" contype="2" conaffinity="1"/></default>
     <default class="pad"><geom friction="{FRICTION['pad']} 0.01 0.0001" contype="2" conaffinity="1"/></default>
+    <default class="fingerc"><geom friction="{FRICTION['finger']} 0.01 0.0001" contype="2" conaffinity="1" solref="0.002 1" solimp="0.99 0.999 0.0002"/></default>
     <default class="scoopc"><geom friction="{FRICTION['floor']} 0.005 0.0001" contype="2" conaffinity="1" solref="0.002 1" solimp="0.99 0.999 0.0002"/></default>
     <default class="lipc"><geom friction="{FRICTION['lip']} 0.005 0.0001" contype="2" conaffinity="1"/></default>
     <default class="rollerc"><geom friction="{FRICTION['roller']} 0.01 0.0001" contype="2" conaffinity="1" solref="0.006 1" solimp="0.9 0.97 0.001"/></default>
+    <default class="feederc"><geom friction="{FRICTION['roller']} 0.01 0.0001" contype="2" conaffinity="1" solref="0.003 1" solimp="0.95 0.99 0.0005"/></default>
     <default class="ghost"><geom contype="0" conaffinity="0"/></default>
   </default>
   <asset>
-    <mesh name="floor_m" vertex="{floor_vertices}"/>
+    {''.join(meshes)}
   </asset>
   <worldbody>
     <light pos="0 0.4 2" dir="0 0 -1"/>
     {''.join(statics)}
-    {''.join(card_xml)}
+    {carriage}
+    {card_xml}
     {tool}
   </worldbody>
   <actuator>
-    <position name="padA" joint="zA" kp="400" kv="12" ctrlrange="0 {PAD['stroke']}"/>
-    <position name="padB" joint="zB" kp="400" kv="12" ctrlrange="0 {PAD['stroke']}"/>
-    <position name="padC" joint="zC" kp="400" kv="12" ctrlrange="0 {PAD['stroke']}"/>
-    <position name="scoop" joint="hinge" kp="20" kv="0.4" ctrlrange="-1.05 1.05"/>
-    <velocity name="roller" joint="spin" kv="0.002" ctrlrange="-120 120" forcerange="-0.006 0.006"/>
+    <position name="pad" joint="zpad" kp="6000" kv="60" ctrlrange="0 {PAD["stroke"]}" forcerange="-12 12"/>
+    <position name="feed" joint="feed" kp="3000" kv="30" ctrlrange="0 {FLIP_FEED + 0.001:.4f}"/>
+    <position name="flip" joint="flip" kp="2.0" kv="0.04" ctrlrange="-0.1 3.25"/>
+    <!-- cam on the feed slide: holds the spring jaw open while the fingers travel, releases it at the end of the stroke.
+         It can only push open (forcerange 0..8 N); with ctrl 0 the spring alone clamps. -->
+    <position name="cam" joint="clamp" kp="8000" kv="10" ctrlrange="0 0.0025" forcerange="0 8"/>
+    <position name="scoop" joint="hinge" kp="20" kv="0.4" ctrlrange="-1.1 1.1"/>
+    <velocity name="roller" joint="spin" kv="0.002" ctrlrange="-150 150" forcerange="-0.006 0.006"/>
+    <velocity name="guide" joint="gspin" kv="0.0005" ctrlrange="-300 300" forcerange="-0.002 0.002"/>
+    <velocity name="feeder" joint="feed_spin" kv="0.0005" ctrlrange="-250 250" forcerange="-0.0024 0.0024"/>
+    <position name="shuttle" joint="shuttle" kp="4000" kv="400" ctrlrange="-{SHOE['pitch']} 0"/>
   </actuator>
   <equality>
     <weld name="arm" body1="tool_target" body2="tool" solref="0.002 1" solimp="0.99 0.999 0.0002"/>
@@ -213,12 +376,3 @@ def build_mjcf(table_cards: list[tuple[str, float, float, float, bool]]) -> str:
   </equality>
 </mujoco>
 """
-
-
-def _qmul(a, b):
-    w1, x1, y1, z1 = a
-    w2, x2, y2, z2 = b
-    return (w1 * w2 - x1 * x2 - y1 * y2 - z1 * z2,
-            w1 * x2 + x1 * w2 + y1 * z2 - z1 * y2,
-            w1 * y2 - x1 * z2 + y1 * w2 + z1 * x2,
-            w1 * z2 + x1 * y2 - y1 * x2 + z1 * w2)

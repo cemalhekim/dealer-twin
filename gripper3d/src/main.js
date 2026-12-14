@@ -137,11 +137,10 @@ const rollerTex = canvasTex(256, 64, (g, w, h) => {
   for (let x = 0; x < w; x += 32) g.fillRect(x, 0, 10, h);
 });
 
-// card identities (rank + suit) for each simulated card
+// card identities (rank + suit): c01..c07 first round S1..S7, c08 dealer's up card, c09..c15 second round, c16 hole card
 const CARD_LABEL = {
-  card_deal: "A♠", card_s1_0: "4♣", card_s1_1: "J♥", card_s2_0: "6♠", card_s3_0: "Q♦", card_s3_1: "2♣",
-  card_s5_0: "K♥", card_s5_1: "7♣", card_s6_0: "9♦", card_s6_1: "Q♠",
-  card_s7_0: "5♥", card_s7_1: "3♣", card_s7_2: "8♠", card_up: "6♦", card_hole: "10♣",
+  c01: "4♣", c02: "6♠", c03: "Q♦", c04: "9♥", c05: "K♥", c06: "9♦", c07: "5♥", c08: "6♦",
+  c09: "J♥", c10: "3♦", c11: "2♣", c12: "8♣", c13: "7♣", c14: "Q♠", c15: "3♣", c16: "10♣",
 };
 
 // ------------------------------------------------------------------ table (visual only; the physics felt is the plane z = 0)
@@ -207,34 +206,40 @@ const std = (color, extra = {}) => new THREE.MeshStandardMaterial({ color, rough
 
 const STYLE = {
   plate: () => mat("cfrp", () => std(0x1d1f24, { roughness: 0.35, metalness: 0.3 })),
-  flange: () => mat("alu", () => std(0xb8bcc4, { metalness: 0.8, roughness: 0.3 })),
-  manifold: () => mat("alu2", () => std(0x8a9099, { metalness: 0.7, roughness: 0.35 })),
-  bracket: () => mat("alu", () => std(0xb8bcc4, { metalness: 0.8, roughness: 0.3 })),
+  alu: () => mat("alu", () => std(0xb8bcc4, { metalness: 0.8, roughness: 0.3 })),
+  alu2: () => mat("alu2", () => std(0x8a9099, { metalness: 0.7, roughness: 0.35 })),
   coil: () => mat("coil", () => std(0x9aa2ad, { metalness: 0.75, roughness: 0.25 })),
   rod: () => mat("rod", () => std(0xd8dade, { metalness: 0.9, roughness: 0.2 })),
   pad: () => mat("pad", () => std(0x2a2c31, { roughness: 0.8 })),
+  dark: () => mat("servo", () => std(0x22252b, { roughness: 0.4 })),
+  finger: () => mat("finger", () => std(0x3c8dde, { roughness: 0.35, metalness: 0.3 })),
   floor: () => mat("scoop", () => std(0xd98a2b, { roughness: 0.4, transparent: true, opacity: 0.82 })),
-  wall: () => mat("wall", () => std(0xd98a2b, { roughness: 0.4, transparent: true, opacity: 0.35, depthWrite: false })),
-  back: () => mat("scoop", () => std(0xd98a2b, { roughness: 0.4, transparent: true, opacity: 0.82 })),
+  wall: () => mat("wall", () => std(0xd98a2b, { roughness: 0.4, transparent: true, opacity: 0.3, depthWrite: false })),
+  presser: () => mat("presser", () => std(0xb04fd6, { roughness: 0.4, transparent: true, opacity: 0.55, depthWrite: false })),
   lip: () => mat("lip", () => std(0xffffff, { roughness: 0.25, emissive: 0xffffff, emissiveIntensity: 0.35 })),
-  servo: () => mat("servo", () => std(0x22252b, { roughness: 0.4 })),
-  motor: () => mat("servo", () => std(0x22252b, { roughness: 0.4 })),
   roller: () => mat("roller", () => std(0xffffff, { map: rollerTex, roughness: 0.9 })),
+  feeder: () => mat("feeder", () => std(0x56c271, { roughness: 0.6 })),
   shoe: () => mat("shoe", () => std(0x2b2f36, { roughness: 0.35, metalness: 0.2, transparent: true, opacity: 0.88 })),
   bin: () => mat("bin", () => std(0x5a3b22, { roughness: 0.6, transparent: true, opacity: 0.9 })),
 };
 
 function styleFor(name) {
-  if (name.startsWith("shoe_stack")) return null; // drawn as a card stack below
-  if (name.startsWith("shoe_")) return STYLE.shoe();
+  if (name.endsWith("_stack")) return null; // drawn as card stacks below
+  if (name.startsWith("cass") || name === "rail") return STYLE.shoe();
   if (name.startsWith("bin_")) return STYLE.bin();
-  if (name.startsWith("coil")) return STYLE.coil();
-  if (name.startsWith("rod")) return STYLE.rod();
-  if (/^pad[ABC]_g$/.test(name)) return STYLE.pad();
-  if (name.startsWith("hood")) return mat("hood", () => std(0x15171b, { roughness: 0.6 }));
+  if (name === "coil") return STYLE.coil();
+  if (name === "rod") return STYLE.rod();
+  if (name === "pad_g") return STYLE.pad();
+  if (name === "hood") return mat("hood", () => std(0x15171b, { roughness: 0.6 }));
+  if (name.startsWith("finger")) return STYLE.finger();
   if (name.startsWith("wall_")) return STYLE.wall();
-  if (name.startsWith("bracket")) return STYLE.bracket();
-  if (name === "roller_g") return STYLE.roller();
+  if (name.startsWith("floor") || name === "back") return STYLE.floor();
+  if (name.startsWith("presser")) return STYLE.presser();
+  if (name === "roller_g" || name === "guide_g") return STYLE.roller();
+  if (name === "feeder_g") return STYLE.feeder();
+  if (["flange", "bracket_l", "bracket_r", "flip_bracket", "feed_rail"].includes(name)) return STYLE.alu();
+  if (name === "manifold") return STYLE.alu2();
+  if (["servo", "servo_f", "motor", "feed_motor", "horn"].includes(name)) return STYLE.dark();
   return STYLE[name] ? STYLE[name]() : std(0x888888);
 }
 
@@ -271,7 +276,7 @@ bodies.world = world;
 const SKIP = new Set(["felt", "quill"]);
 DATA.geoms.forEach((gm) => {
   if (SKIP.has(gm.name)) return;
-  if (gm.name.startsWith("card_")) return; // cards get textured meshes below
+  if (/^c\d\d_g$/.test(gm.name)) return; // cards get textured meshes below
   const mesh = geomMesh(gm);
   if (!mesh) return;
   (bodies[gm.body] || world).add(mesh);
@@ -279,7 +284,7 @@ DATA.geoms.forEach((gm) => {
 });
 
 // cards: +z face of the box is the printed face
-DATA.geoms.filter((g) => g.name.startsWith("card_")).forEach((gm) => {
+DATA.geoms.filter((g) => /^c\d\d_g$/.test(g.name)).forEach((gm) => {
   const [a, b, c] = gm.size;
   const body = gm.body;
   const faceMat = new THREE.MeshStandardMaterial({ map: cardFace(CARD_LABEL[body] || "2♥"), roughness: 0.45 });
@@ -289,11 +294,8 @@ DATA.geoms.filter((g) => g.name.startsWith("card_")).forEach((gm) => {
   bodies[body].add(mesh);
 });
 
-// the shoe's remaining stack: card edges with the next card face up on top
+// the two shoe cassettes' static stacks: card edges with a face on top, carried by the shuttle
 {
-  const st = DATA.geoms.find((g) => g.name === "shoe_stack");
-  const [a, b, c] = st.size;
-  const top = new THREE.MeshStandardMaterial({ map: cardFace("J♦"), roughness: 0.45 }); // next card in the shoe
   const edges = canvasTex(64, 256, (g, w, h) => {
     for (let y = 0; y < h; y += 2) {
       g.fillStyle = y % 4 ? "#ece8dc" : "#d6d0c2";
@@ -301,45 +303,46 @@ DATA.geoms.filter((g) => g.name.startsWith("card_")).forEach((gm) => {
     }
   });
   const em = new THREE.MeshStandardMaterial({ map: edges, roughness: 0.7 });
-  const stack = new THREE.Mesh(new THREE.BoxGeometry(2 * a, 2 * b, 2 * c), [em, em, em, em, top, em]);
-  stack.position.set(...st.pos);
-  stack.receiveShadow = true;
-  world.add(stack);
+  [["cassA_stack", "J♦"], ["cassB_stack", "A♠"]].forEach(([name, face]) => {
+    const st = DATA.geoms.find((g) => g.name === name);
+    const [a, b, c] = st.size;
+    const top = new THREE.MeshStandardMaterial({ map: cardFace(face), roughness: 0.45 });
+    const stack = new THREE.Mesh(new THREE.BoxGeometry(2 * a, 2 * b, 2 * c), [em, em, em, em, top, em]);
+    stack.position.set(...st.pos);
+    stack.receiveShadow = true;
+    (bodies[st.body] || world).add(stack);
+  });
 }
 
-// pad rims (orange silicone lips) and vacuum glow, children of the pad bodies
-const padGlow = {};
-["A", "B", "C"].forEach((k) => {
-  const pad = DATA.geoms.find((g) => g.name === `pad${k}_g`);
+// pad rim (orange foam lip) and vacuum glow, children of the pad body
+let padGlow;
+{
+  const pad = DATA.geoms.find((g) => g.name === "pad_g");
   const [a, b, c] = pad.size;
-  const rim = new THREE.Mesh(
-    new THREE.BoxGeometry(2 * a + 0.002, 2 * b + 0.002, 0.0015),
-    std(0xff7a1a, { roughness: 0.7 }),
-  );
-  rim.position.set(pad.pos[0], pad.pos[1], pad.pos[2] - c + 0.00075); // foam lip, flush with the pad face
+  const rim = new THREE.Mesh(new THREE.BoxGeometry(2 * a + 0.002, 2 * b + 0.002, 0.0015), std(0xff7a1a, { roughness: 0.7 }));
+  rim.position.set(pad.pos[0], pad.pos[1], pad.pos[2] - c + 0.00075);
   rim.castShadow = true;
-  bodies[`pad${k}`].add(rim);
-  const glow = new THREE.Mesh(
+  bodies.pad.add(rim);
+  padGlow = new THREE.Mesh(
     new THREE.BoxGeometry(2 * a + 0.012, 2 * b + 0.012, 0.0012),
     new THREE.MeshBasicMaterial({ color: 0x38e1ff, transparent: true, opacity: 0, depthWrite: false }),
   );
-  glow.position.set(pad.pos[0], pad.pos[1], pad.pos[2] + c + 0.004);
-  bodies[`pad${k}`].add(glow);
-  padGlow[k] = glow;
-});
-
-// vacuum hose from the manifold to each coil (visual)
-{
+  padGlow.position.set(pad.pos[0], pad.pos[1], pad.pos[2] + c + 0.004);
+  bodies.pad.add(padGlow);
+  // vacuum hose from the manifold to the coil (visual)
   const hoseMat = std(0x2f6fd6, { roughness: 0.5, transparent: true, opacity: 0.9 });
-  ["A", "B", "C"].forEach((k) => {
-    const coil = DATA.geoms.find((g) => g.name === `coil${k}`);
-    const p0 = new THREE.Vector3(0.05, -0.04, 0.016);
-    const p1 = new THREE.Vector3(coil.pos[0], -0.02, 0.03);
-    const p2 = new THREE.Vector3(coil.pos[0], 0, coil.pos[2] + 0.012);
-    const curve = new THREE.CatmullRomCurve3([p0, new THREE.Vector3((p0.x + p1.x) / 2, -0.04, 0.04), p1, p2]);
-    bodies.tool.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 24, 0.0025, 8), hoseMat));
-  });
+  const curve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0.05, -0.04, 0.016), new THREE.Vector3(0.03, -0.035, 0.04), new THREE.Vector3(0.0, -0.016, 0.03),
+  ]);
+  bodies.tool.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 24, 0.0025, 8), hoseMat));
 }
+// clamp glow on the fingers while they hold a card
+const clampGlow = new THREE.Mesh(
+  new THREE.BoxGeometry(0.03, 0.024, 0.004),
+  new THREE.MeshBasicMaterial({ color: 0xffd23c, transparent: true, opacity: 0, depthWrite: false }),
+);
+clampGlow.position.set(0, -0.009, 0);
+bodies.rotor.add(clampGlow);
 
 // ------------------------------------------------------------------ SCARA arm (visual): base behind the dealer
 const arm = new THREE.Group();
@@ -410,25 +413,35 @@ function label(parent, text, pos, cls = "", key = "") {
   labels.push(o);
   return o;
 }
-label(bodies.padA, "Ped A", [0, 0.05, 0.0], "", "pads");
-label(bodies.padB, "Ped B", [0, 0.05, 0.0], "", "pads");
-label(bodies.padC, "Ped C", [0, 0.05, 0.0], "", "pads");
-label(bodies.tool, "Voice-coil Z ×3", [0.1, -0.035, 0.03], "", "coil");
-label(bodies.tool, "Menteşe braketi", [-0.145, -0.11, -0.02], "", "bracket");
+label(bodies.pad, "Vakum pedi 50×64", [0, -0.05, 0.0], "", "pad");
+label(bodies.tool, "Voice-coil Z", [0.03, -0.04, 0.03], "", "coil");
+label(bodies.feed, "Lineer besleme 12 mm", [0, 0.03, 0.03], "", "feed");
+label(bodies.rotor, "Çevirme servosu 180°", [0, 0.02, 0.012], "", "servo_f");
+label(bodies.finger_up, "Yaylı parmak 2 N", [0, -0.02, 0.008], "accent", "finger");
 label(bodies.scoop, "Faraş", [-0.06, 0.09, 0.0], "", "scoop");
 label(bodies.scoop, "PTFE bıçak", [-0.125, -0.06, -0.04], "accent", "lip");
-label(bodies.roller, "Köpük çekme silindiri", [0, 0.085, 0.012], "", "roller");
-label(bodies.scoop, "Servo", [0, 0.11, 0.02], "", "servo");
-label(world, "Deste kutusu", [0.07, 0.25, 0.05], "", "shoe");
-label(world, "Atık kutusu", [0.45, 0.10 - 0.09, 0.09], "", "bin");
-label(bodies.card_hole, "Hole card", [0, -0.05, 0.005], "card", "hole");
-label(bodies.card_up, "Açık kart", [0, -0.05, 0.005], "card", "up");
-const vacTag = label(bodies.padB, "VAKUM −20 kPa", [0, -0.06, 0.0], "vac", "vac");
+label(bodies.roller, "Köpük giriş silindiri", [0, 0.085, 0.012], "", "roller");
+label(bodies.guide, "Bastırma silindiri", [0, -0.07, 0.01], "", "guide");
+label(bodies.feeder, "Alt besleme silindiri", [0, 0.06, -0.01], "", "feeder");
+label(bodies.presser, "Baskı plakası", [0, -0.06, 0.01], "", "presser");
+label(bodies.scoop, "Oturak + arka duvar", [-0.02, 0.06, -0.01], "", "seat");
+label(bodies.carriage, "Kaset A", [0, -0.07, 0.05], "", "shoe");
+label(bodies.carriage, "Kaset B", [0.105, -0.07, 0.05], "", "shoe");
+label(world, "Atık kutusu", [0.45, -0.05, 0.1], "", "bin");
+label(bodies.c16, "Hole card", [0, -0.05, 0.005], "card", "hole");
+label(bodies.c08, "Açık kart", [0, -0.05, 0.005], "card", "up");
+const vacTag = label(bodies.pad, "VAKUM −20 kPa", [0, 0.05, 0.0], "vac", "vac");
 // labels shown per step (keys), so each step names only the parts that act in it
 const STEP_LABELS = [
-  ["pads", "coil", "bracket", "scoop", "lip", "roller", "servo"],
-  ["shoe", "pads"], ["vac", "shoe"], ["vac"], [], ["scoop", "lip", "servo", "hole"],
-  ["lip", "hole"], ["lip", "roller", "up"], ["scoop"], ["lip", "roller"], ["bin", "roller"], [],
+  ["pad", "coil", "feed", "servo_f", "finger", "shoe"], // 1 deal
+  ["feed", "servo_f", "finger", "pad", "hole"], // 2 hole card flipped in flight
+  ["feed", "servo_f", "finger", "hole"], // 3 reveal
+  ["scoop", "lip", "roller", "guide", "feeder", "presser", "seat"], // 4 deploy
+  ["lip", "roller", "presser", "hole", "up"], // 5 middle pass
+  ["scoop", "seat"], // 6 to the arc
+  ["lip", "roller", "guide", "feeder", "presser"], // 7 sweep
+  ["bin", "roller", "feeder"], // 8 dump
+  ["shoe"], // 9 shoe change
 ];
 function updateLabels(k) {
   const keys = new Set(STEP_LABELS[Math.min(k, STEP_LABELS.length - 1)]);
@@ -462,7 +475,8 @@ function applyTime(t) {
   const tool = bodies.tool.position;
   updateArm(tool);
   const on = c.vacuum > 0.5;
-  padGlow.B.material.opacity = on ? 0.55 + 0.25 * Math.sin(performance.now() / 120) : 0;
+  padGlow.material.opacity = on ? 0.55 + 0.25 * Math.sin(performance.now() / 120) : 0;
+  clampGlow.material.opacity = c.clamp > 0.5 ? 0.6 : 0;
   vacTag.visible = on;
   instruments(c, t);
   return c;
@@ -495,10 +509,14 @@ CAPS.forEach((c) => {
 function instruments(c, t) {
   $("i-vac").textContent = c.vacuum > 0.5 ? "AÇIK" : "kapalı";
   $("i-vac").className = c.vacuum > 0.5 ? "on" : "";
-  $("i-pad").textContent = `${(c.padB * 1000).toFixed(1)} mm`;
+  $("i-pad").textContent = `${(c.pad * 1000).toFixed(1)} mm`;
+  $("i-feed").textContent = `${(c.feed * 1000).toFixed(1)} mm`;
+  $("i-flip").textContent = `${Math.round((c.flip * 180) / Math.PI)}°`;
+  $("i-clamp").textContent = c.clamp > 0.5 ? "kart tutuyor" : "boş";
+  $("i-clamp").className = c.clamp > 0.5 ? "on" : "";
   $("i-scoop").textContent = `${((c.scoop * 180) / Math.PI).toFixed(0)}°`;
-  $("i-roll").textContent = `${Math.round((c.roller * 60) / (2 * Math.PI))} dev/dk`;
-  $("i-time").textContent = `${(t / META.slow).toFixed(2)} s`;
+  $("i-roll").textContent = `${Math.round((Math.abs(c.roller) * 60) / (2 * Math.PI))} dev/dk`;
+  $("i-time").textContent = `${t.toFixed(2)} s`;
 }
 
 let activeStep = -1;
@@ -520,7 +538,7 @@ function captionAt(t) {
 
 let t = Number(params.get("t") || 0);
 let playing = !params.has("t");
-let speed = 1;
+let speed = Number(params.get("speed") || 0.25); // real time is too fast to follow: 0.25x by default
 let autoCam = params.get("cam") !== "free";
 let showLabels = params.get("labels") !== "0";
 
@@ -592,7 +610,7 @@ addEventListener("keydown", (e) => {
   const passed = DATA.checks.filter((c) => c.ok).length;
   $("check-sum").textContent = `${passed}/${DATA.checks.length} geçti`;
   $("check-sum").className = passed === DATA.checks.length ? "ok" : "bad";
-  $("meta").textContent = `MuJoCo ${META.mujoco || ""} · Δt ${(META.timestep * 1000).toFixed(2)} ms · ${META.slow}× yavaş oynatım`;
+  $("meta").textContent = `MuJoCo ${META.mujoco || ""} · Δt ${(META.timestep * 1000).toFixed(2)} ms · kayıt gerçek zamanlı, ${META.fps} kare/s`;
 }
 
 // ------------------------------------------------------------------ camera
@@ -617,20 +635,18 @@ function viewPreset(name) {
 }
 // per-step automatic shots: offset from a target (physics); "tool" follows the end effector
 const SHOTS = [
-  { follow: "tool", off: [0.26, -0.30, 0.03], look: [-0.04, 0, -0.03] }, // 0 EOAT intro, below the arm
-  { at: [0.0, 0.25, 0.06], off: [0.28, -0.30, 0.16] }, // 1 shoe
-  { at: [0.0, 0.25, 0.062], off: [0.24, -0.26, 0.012] }, // 2 pick, near card height so the lifted card shows
-  { at: [0.0, 0.62, 0.02], off: [0.26, -0.32, 0.12] }, // 3 place
-  { at: [0.0, 0.62, 0.0], off: [0.14, 0.30, 0.12] }, // 4 uncover, from the player side
-  { at: [0.10, 0.42, 0.03], off: [0.26, -0.30, 0.14] }, // 5 scoop deploy
-  { at: [0.07, 0.42, 0.03], off: [-0.02, 0.40, 0.10] }, // 6 flip, side view from the players' side
-  { at: [0.02, 0.42, 0.02], off: [-0.34, 0.22, 0.16] }, // 7 middle sweep, dealer cards in view from the start
-  { at: [-0.2, 0.35, 0.03], off: [0.10, -0.55, 0.30] }, // 8 to the arc start
-  { follow: "lip", ahead: 0.26, side: 0.13, up: 0.08 }, // 9 sweep, looking into the mouth
-  { at: [0.42, 0.10, 0.12], off: [0.05, -0.42, 0.18] }, // 10 dump
-  { at: [-0.22, 0.30, 0.08], off: [0.12, 0.58, 0.18] }, // 11 ready, from the players' side (arm behind)
+  { at: [0.05, 0.40, 0.03], off: [0.30, -0.62, 0.45] }, // 1 deal: shoe and spots
+  { follow: "rotor", off: [0.16, 0.10, 0.05], look: [0, -0.03, 0] }, // 2 hole card flipped by the fingers
+  { follow: "rotor", off: [0.14, -0.16, 0.06], look: [0, -0.03, 0] }, // 3 reveal
+  { follow: "tool", off: [0.24, -0.30, 0.03], look: [-0.10, 0, -0.03] }, // 4 scoop deploy
+  { follow: "lip", ahead: 0.24, side: 0.14, up: 0.08 }, // 5 middle pass
+  { at: [-0.2, 0.35, 0.03], off: [0.10, -0.55, 0.30] }, // 6 to the arc start
+  { follow: "lip", ahead: 0.26, side: 0.13, up: 0.08 }, // 7 sweep, looking into the mouth
+  { at: [0.45, -0.05, 0.10], off: [0.30, -0.30, 0.18] }, // 8 dump
+  { at: [0.05, 0.25, 0.05], off: [0.25, -0.30, 0.20] }, // 9 shoe change
 ];
 let camMode = "steps";
+const LIP = META.section.floor[0].map((v) => v / 1000); // lip in the scoop frame (x, z)
 let snapCam = true;
 let flying = false;
 const camGoal = { pos: new THREE.Vector3(), look: new THREE.Vector3() };
@@ -642,7 +658,7 @@ function shotGoal(k) {
   if (s.follow === "lip") {
     // camera ahead of the scoop mouth, a little to the side, near lip height
     const sc = bodies.scoop;
-    const lip = new THREE.Vector3(-0.125, 0, -0.04).applyQuaternion(sc.quaternion).add(sc.position);
+    const lip = new THREE.Vector3(LIP[0], 0, LIP[1]).applyQuaternion(sc.quaternion).add(sc.position);
     const mouth = new THREE.Vector3(-1, 0, 0).applyQuaternion(sc.quaternion);
     mouth.z = 0;
     mouth.normalize();
