@@ -1,0 +1,85 @@
+{
+  "_doc": "Design baseline for the shoe-box + SCARA + vacuum/scoop variant. Units: metres, ms, m/s, m/s^2. Element times are [p50, p99] in ms and are sampled as lognormals. Every value is an estimate until measured on a rig.",
+
+  "targets": {"deal_ms": 650, "cleanup_ms": 5000, "shoe_change_ms": 30000},
+
+  "game": {
+    "decks": 8,
+    "penetration": 0.75,
+    "rule": "peek",
+    "dealer_hits_soft_17": false,
+    "max_splits": 1,
+    "occupancy_full_table_share": 0.6,
+    "betting_window_ms": 12000,
+    "decision_ms": [3000, 9000],
+    "settle_ms": 2000
+  },
+
+  "geometry": {
+    "j1": [0.0, 0.0],
+    "reach_m": 0.85,
+    "spot_radius_m": 0.62,
+    "spot_angles_deg": [-69, -46, -23, 0, 23, 46, 69],
+    "hand_fan_radial_m": 0.025,
+    "hand_fan_tangential_m": 0.012,
+    "split_offset_m": 0.06,
+    "dealer_first_card": [-0.03, 0.42],
+    "dealer_fan_m": 0.055,
+    "shoe_box_pick": [0.0, 0.25],
+    "discard_bin": [0.32, 0.14],
+    "hover_inward_m": 0.06
+  },
+
+  "motion": {
+    "profile": "standard",
+    "profiles": {
+      "quiet":    {"a": 20, "v": 3.0, "j": 1.25},
+      "standard": {"a": 30, "v": 4.5, "j": 1.15},
+      "boost":    {"a": 40, "v": 5.5, "j": 1.15}
+    }
+  },
+
+  "eoat": {
+    "n_pads": 3,
+    "pad_pitch_m": 0.10,
+    "topup": "always",
+    "tool_switch_ms": [150, 220]
+  },
+
+  "elements": {
+    "cmd_latency_ms": [8, 25],
+    "pick_from_stack_ms": [120, 200],
+    "top_card_read_ms": [25, 45],
+    "place_ms": [100, 170],
+    "uncover_extra_ms": [10, 15],
+    "uncover_distance_m": 0.045,
+    "hole_flip_in_box_ms": [140, 200],
+    "peek_fixed_ms": 300,
+    "scoop_reveal_ms": [300, 450],
+    "split_pick_ms": [100, 160],
+    "vision_check_ms": [55, 90]
+  },
+
+  "scoop": {
+    "mode": "arc",
+    "lower_ms": [60, 90],
+    "raise_ms": [60, 90],
+    "sweep_speed_mps": 0.8,
+    "radial_stroke_m": 0.15,
+    "dump_ms": [200, 300],
+    "miss_prob_per_card": 0.001,
+    "repass_ms": [400, 600]
+  },
+
+  "shoe_change": {
+    "box_swap_ms": [1500, 2500],
+    "burn_cards": 1
+  },
+
+  "faults": {
+    "double_pick_prob": 0.0001,
+    "double_pick_recovery_ms": [600, 900],
+    "missed_pick_prob": 0.00005,
+    "missed_pick_recovery_ms": [120, 200]
+  }
+}
