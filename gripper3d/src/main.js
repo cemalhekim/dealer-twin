@@ -234,22 +234,37 @@ function buildTable() {
     ctx.textBaseline = "middle";
     function arc(str, r, angle, size, color, weight = 500) {
       ctx.fillStyle = color;
-      ctx.font = weight + " " + size + "px Helvetica";
-      Array.from(str).forEach((ch, i) => {
+      // Measure at texture resolution so narrow letters and spaces keep their proportions.
+      const pixels = 2048;
+      ctx.save();
+      ctx.scale(1 / pixels, 1 / pixels);
+      ctx.font = `${weight} ${size * pixels}px Helvetica, Arial, sans-serif`;
+      const chars = Array.from(str);
+      const widths = chars.map((ch) => ctx.measureText(ch).width);
+      const total = widths.reduce((a, b) => a + b, 0);
+      const radius = r * pixels;
+      const scale = Math.min(1, (angle * radius) / (total + size * pixels * 0.045 * (chars.length - 1)));
+      const gap = (angle * radius - total * scale) / (chars.length - 1);
+      let cursor = (-angle * radius) / 2;
+      chars.forEach((ch, i) => {
+        const width = widths[i] * scale;
         ctx.save();
-        ctx.rotate(angle * (0.5 - i / (str.length - 1)));
-        ctx.fillText(ch, 0, r);
+        ctx.rotate(-(cursor + width / 2) / radius);
+        ctx.scale(scale, 1);
+        ctx.fillText(ch, 0, radius);
         ctx.restore();
+        cursor += width + gap;
       });
+      ctx.restore();
     }
     const gold = "#ffbb65",
       white = "#ffe9de";
-    arc("BLACKJACK PAYS 3 TO 2", 0.485, 1.23, 0.032, white, 650);
-    arc("Dealer must draw to 16 and stand on all 17’s", 0.522, 1.23, 0.019, white);
-    arc("♦   INSURANCE PAYS 2 TO 1   ♦", 0.56, 1.19, 0.021, gold, 700);
+    arc("BLACKJACK PAYS 3 TO 2", 0.504, 1.19, 0.029, white, 650);
+    arc("Dealer must draw to 16 and stand on all 17s", 0.531, 1.19, 0.018, white);
+    arc("♦   INSURANCE PAYS 2 TO 1   ♦", 0.56, 1.12, 0.019, gold, 700);
     ctx.strokeStyle = "#de9166";
     ctx.lineWidth = 0.0011;
-    for (const r of [0.54, 0.577]) {
+    for (const r of [0.545, 0.575]) {
       ctx.beginPath();
       ctx.arc(0, 0, r, Math.PI / 2 - 0.65, Math.PI / 2 + 0.65);
       ctx.stroke();
@@ -785,7 +800,6 @@ let showLabels = params.get("labels") === "1";
 
 function syncButtons() {
   $("slowmo").setAttribute("aria-pressed", String(slowMotion));
-  $("slowmo").querySelector("b").textContent = slowMotion ? "0,25×" : "1×";
   $("play").textContent = playing ? "❚❚" : "▶";
   $("auto").classList.toggle("on", autoCam && camMode === "steps");
   document

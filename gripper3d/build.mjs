@@ -87,7 +87,7 @@ ${ui}
 <div id="inst"><div>Vakum<b id="i-vac"></b></div><div>Ped stroku<b id="i-pad"></b></div><div>Besleme<b id="i-feed"></b></div><div>Çevirme<b id="i-flip"></b></div><div>Parmaklar<b id="i-clamp"></b></div><div><span id="scoop-mode">Faraş açısı</span><b id="i-scoop"></b></div><div>Giriş silindiri<b id="i-roll"></b></div></div>
 <div id="broadcast">
 <div class="liveTop"><button id="leave" aria-label="Oyuncu görünümünden çık">×</button><div><strong>Blackjack 148 &nbsp; £5 – £1,000</strong><small>ASTRA LIVE &nbsp; · &nbsp; DEMO &nbsp; · &nbsp; <span id="elapsed"></span></small></div>
-<button id="lobby">♛ &nbsp; Lobi</button><button id="slowmo" aria-pressed="false" aria-label="Ağır çekim" title="Ağır çekimi aç veya kapat"><span>Ağır çekim</span> <b>1×</b></button><button id="replay" aria-label="Baştan oynat">↻</button><button id="pause" aria-label="Oynat veya durdur"></button><button id="wide" aria-label="Tam ekran">⛶</button></div>
+<button id="lobby">♛ &nbsp; Lobi</button><button id="slowmo" aria-pressed="false" aria-label="Ağır çekim" title="Ağır çekimi aç veya kapat">Ağır çekim</button><button id="replay" aria-label="Baştan oynat">↻</button><button id="pause" aria-label="Oynat veya durdur"></button><button id="wide" aria-label="Tam ekran">⛶</button></div>
 <div id="liveHouse"></div><div id="liveSeats"></div><div id="bank"><small>NET POZİSYON &nbsp;<b id="net"></b></small><div><span>BAKİYE<b id="wallet"></b></span><span>TOPLAM BAHİS<b id="stake"></b></span></div></div>
 </div></main>
 <aside id="results" hidden><button id="close" aria-label="Raporu kapat">×</button>
