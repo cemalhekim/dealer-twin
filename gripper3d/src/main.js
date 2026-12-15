@@ -286,8 +286,8 @@ function buildTable() {
     ctx.fillRect(0, 0, 128, 128);
   });
   for (const [x, y, w, h] of [
-    [0, -0.055, 0.29, 0.25],
-    [-0.39, 0.135, 0.29, 0.16],
+    [0, -0.145, 0.29, 0.25],
+    [...META.shoe.pos, 0.158, 0.175],
     [0.45, 0.035, 0.23, 0.25],
   ]) {
     const shadow = new THREE.Mesh(
@@ -333,12 +333,11 @@ const STYLE = {
 
 function styleFor(name) {
   if (name === "bin_floor") return std(0x65727a, { roughness: 0.65 });
-  if (name.startsWith("bin_") || (name.startsWith("cass") && name.includes("_wall_")))
+  if (name.startsWith("bin_") || (name.startsWith("mag_") && name.includes("_wall_")))
     return mat("acrylic", () =>
       std(0xc9f0ff, { opacity: 0.19, transparent: true, depthWrite: false, roughness: 0.08 }),
     );
-  if (name.endsWith("_stack")) return cardEdge; // drawn as card stacks below
-  if (name.startsWith("cass") || name === "rail") return STYLE.shoe();
+  if (name.startsWith("mag_")) return STYLE.shoe();
 
   if (name === "coil") return STYLE.coil();
   if (name === "rod") return STYLE.rod();
@@ -360,6 +359,28 @@ function styleFor(name) {
 function geomMesh(gm) {
   let geo;
   const [a, b, c] = gm.size;
+  if (gm.name === "reserve_stack") {
+    // All unplayed cards share the spring plate pose. Print the cut edges at card pitch.
+    const count = META.shoe.capacity - META.cards.length;
+    const edge = canvasTex(64, count * 4, (g, w, h) => {
+      g.fillStyle = "#f8f2e7";
+      g.fillRect(0, 0, w, h);
+      for (let y = 0; y < h; y += 4) {
+        const shade = 0.19 + 0.46 * Math.sin(y * 3.19) ** 2;
+        g.fillStyle = y % 208 === 0 ? "#68554a" : `rgba(46,27,19,${shade})`;
+        g.fillRect(0, y, w, 2);
+      }
+    });
+    const side = std(0xece3d6, { map: edge, roughness: 0.86 });
+    const geo = new THREE.BoxGeometry(2 * a, 2 * b, 2 * c);
+    // Box side UVs have different vertical axes. Use local Z for every edge.
+    const uv = geo.attributes.uv;
+    for (let i = 0; i < 16; i++) uv.setY(i, geo.attributes.position.getZ(i) / (2 * c) + 0.5);
+    const stack = new THREE.Mesh(geo, [side, side, side, side, backMat, cardEdge]);
+    stack.position.set(...gm.pos);
+    stack.castShadow = stack.receiveShadow = true;
+    return stack;
+  }
   if (gm.type === "box")
     geo = new RoundedBoxGeometry(2 * a, 2 * b, 2 * c, 2, Math.min(0.0015, Math.min(a, b, c) * 0.45));
   else if (gm.type === "cylinder") {
@@ -399,7 +420,7 @@ META.tracked.forEach((n) => {
 });
 bodies.world = world;
 
-const SKIP = new Set(["felt", "quill", "motor", "feed_motor", "rod", "rail"]);
+const SKIP = new Set(["felt", "quill", "motor", "feed_motor", "rod"]);
 DATA.geoms.forEach((gm) => {
   if (SKIP.has(gm.name)) return;
   if (/^c\d\d_g$/.test(gm.name)) return; // cards get textured meshes below
@@ -476,9 +497,6 @@ DATA.geoms
     printedCards.push({ mesh, faceMat, i: META.cards.indexOf(body) });
   });
 
-const reserve = new THREE.Mesh(new THREE.PlaneGeometry(0.063, 0.088), backMat);
-reserve.position.set(META.shoe.pitch, 0, META.shoe.stack_top + 0.00005);
-bodies.carriage.add(reserve);
 function presentCards(t) {
   for (const { mesh, faceMat, i } of printedCards)
     mesh.material[0] = t >= (i === HOLE ? ROUND.turn : ROUND.picks[i]) ? faceMat : backMat;
@@ -535,8 +553,7 @@ label(bodies.scoop, "Alt besleme silindiri", [-0.054, 0.06, -0.02], "", "feeder"
 label(bodies.presser, "Baskı plakası", [0, -0.06, 0.01], "", "presser");
 label(bodies.trapdoor, "Servo alt kapak", [-0.04, 0, -0.02], "accent", "gate");
 label(bodies.scoop, "Oturak + arka duvar", [-0.02, 0.06, -0.01], "", "seat");
-label(bodies.carriage, "Kaset A", [0, -0.07, 0.05], "", "shoe");
-label(bodies.carriage, "Kaset B", [META.shoe.pitch, -0.07, 0.05], "", "shoe");
+label(bodies.magazine, "Sabit hazne · 416 kart", [0, -0.065, 0.105], "", "shoe");
 label(world, "Atık kutusu", [...META.bin.pos, 0.1], "", "bin");
 label(bodies.c16, "Kapalı kart", [0, -0.05, 0.005], "card", "hole");
 label(bodies.c08, "Açık kart", [0, -0.05, 0.005], "card", "up");
@@ -554,7 +571,7 @@ const STEP_LABELS = [
   ["scoop", "seat"], // 6 to the arc
   ["lip", "roller", "guide", "feeder", "presser"], // 7 sweep
   ["bin", "gate", "presser"], // 8 dump
-  ["shoe"], // 9 shoe change
+  ["shoe"], // 9 return to magazine
 ];
 function updateLabels(k) {
   const keys = new Set(STEP_LABELS[Math.min(k, STEP_LABELS.length - 1)]);
@@ -789,7 +806,7 @@ const SHOTS = [
   { follow: "scoop", off: [-0.23, 0.57, 0.31] },
   { follow: "lip", ahead: 0.26, side: 0.19, up: 0.14 },
   { at: [...META.bin.pos, 0.106], off: [-0.46, 0.148, 0.097] },
-  { at: [...META.shoe.pos, 0.07], off: [-0.22, 0.42, 0.235] },
+  { at: [...META.shoe.pos, 0.127], off: [-0.19, 0.44, 0.18] },
 ];
 let camMode = "steps";
 const LIP = META.section.floor[0].map((v) => v / 1000); // lip in the scoop frame (x, z)
@@ -935,9 +952,11 @@ function updateCamera(k, dt) {
     if (wide && t >= ROUND.picks[1] - 0.08 && t < META.flips[1][1]) {
       const travel = THREE.MathUtils.smoothstep(t, ROUND.picks[1] + 0.125, ROUND.picks[1] + 0.24);
       const { x, y } = bodies.pad.position;
-      camGoal.look.copy(P(-0.332, 0.135, 0.065)).lerp(P(x, y, bodies.tool.position.z - 0.053), travel);
+      camGoal.look
+        .copy(P(...META.shoe.pos, META.shoe.stack_top + 0.014))
+        .lerp(P(x, y, bodies.tool.position.z - 0.053), travel);
       camGoal.pos
-        .copy(P(-0.19, 0.414, 0.178))
+        .copy(P(META.shoe.pos[0] + 0.155, META.shoe.pos[1] + 0.28, META.shoe.stack_top + 0.125))
         .lerp(P(x + 0.25, y + 0.125, bodies.tool.position.z + 0.018), travel);
     } else if (wide && t >= META.flips[1][1] && t < META.release[2]) {
       // Keep the vacuum pad and release point in view during the first round.

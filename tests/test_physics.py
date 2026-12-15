@@ -34,6 +34,12 @@ class PhysicsScenario(unittest.TestCase):
             frame = min(result["frames"], key=lambda f: abs(f["t"]-t))
             return frame["b"][meta["tracked"].index(body)]
 
+        self.assertEqual(meta["shoe"]["capacity"], 416)
+        self.assertNotIn("shuttle", meta["tracked"])
+        self.assertNotIn("shoe", meta["timing"])
+        fixed = meta["tracked"].index("magazine")
+        for frame in result["frames"]:
+            self.assertEqual(frame["b"][fixed], result["frames"][0]["b"][fixed])
         self.assertEqual(len(meta["flips"]), 19)
         for name, pick in zip(meta["cards"], m["picks"]):
             x, _, _, _, qx, qy, _ = pose(name, pick)

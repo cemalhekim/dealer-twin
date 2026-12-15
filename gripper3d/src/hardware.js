@@ -92,7 +92,7 @@ export function assembly(b, section) {
     slide = group(b.feed),
     jaw = group(b.rotor);
   const sc = group(b.scoop),
-    carriage = group(b.carriage),
+    magazine = group(b.magazine),
     deck = group(b.world);
   // Load paths from the wrist to both drop brackets and the transverse slide.
   box(tool, graphite, -92, 0, 2, 24, 205, 10, 3);
@@ -232,25 +232,18 @@ export function assembly(b, section) {
     shaft(b.presser, alloy, 0.49, y, 19, 2, 36);
     springs.push(spring);
   }
-  // Fixed rails under the translating cassette block and steel lips on the bin.
-  box(deck, graphite, -345, 135, -2, 308, 113, 6, 3);
+  // A single, bolted-down clear magazine. Only the spring plate moves.
+  box(magazine, graphite, 0, 0, 3, 83, 108, 6, 3);
+  box(magazine, alloy, 0, 0, 6, 74, 99, 2, 1);
   for (const s of [-1, 1]) {
-    box(deck, alloy, -345, 135 + s * 45, 2, 300, 8, 4);
-    box(carriage, graphite, -52.5, s * 42, 7, 37, 11, 8);
-    for (const x of [-44, -61]) screw(carriage, x, s * 42, 11);
+    for (const sign of [-1, 1]) screw(magazine, sign * 38, s * 49, 6, 2);
     box(deck, alloy, 450 + s * 62.5, 35, 80, 6, 161, 3);
     box(deck, alloy, 450, 35 + s * 77.5, 80, 122, 6, 3);
     for (const t of [-1, 1]) screw(deck, 450 + s * 62.5, 35 + t * 76, 81.7, 2);
-    for (const x of [0, -105]) {
-      box(carriage, alloy, x, s * 46, 52, 65, 6, 2);
-      box(carriage, graphite, x, s * 49, 7, 74, 4, 8);
-      for (const sign of [-1, 1]) box(carriage, alloy, x + sign * 35, s * 46, 27, 3, 4, 46);
-    }
   }
-  box(carriage, graphite, 0, 0, 3, 64, 88, 4);
-  for (const g of [tool, pad, slide, jaw, sc, deck, carriage]) batch(g);
+  for (const g of [tool, pad, slide, jaw, sc, deck, magazine]) batch(g);
   const magazineSpring = pipe(
-    carriage,
+    magazine,
     chrome,
     1.65,
     Array.from({ length: 145 }, (_, i) => {
@@ -258,11 +251,11 @@ export function assembly(b, section) {
       return [21 * Math.cos(a), 21 * Math.sin(a), (i / 144) * 38];
     }),
   );
-  magazineSpring.position.z = 0.005;
+  magazineSpring.position.z = 0.007;
   const inv = new T.Quaternion(),
     invPosition = new T.Vector3();
   return () => {
-    magazineSpring.scale.z = (b.follower.position.z - 0.007) / 0.038;
+    magazineSpring.scale.z = (b.follower.position.z - 0.009) / 0.038;
     const depth = b.tool.position.distanceTo(b.pad.position);
     ram.position.z = -depth / 2;
     ram.scale.z = depth * 1000;
@@ -281,7 +274,7 @@ export function assembly(b, section) {
 
 // Epson GX10-C854S tabletop dimensions, GX series manual Rev.11 pp.339,417.
 // The shell is illustrative. Origin of joint 1 faces the players (+Y).
-export const GX = { first: 0.45, second: 0.4, baseY: -0.06, zHome: 0.3935, stroke: 0.42 };
+export const GX = { first: 0.45, second: 0.4, baseY: -0.145, zHome: 0.3935, stroke: 0.42 };
 export function scara(world) {
   const root = group(world),
     base = group(root, 0, GX.baseY * 1000),
@@ -291,6 +284,7 @@ export function scara(world) {
   first.name = "upperArm";
   second.name = "forearm";
   wrist.name = "quill";
+  box(base, graphite, 0, 24, -16, 280, 320, 32, 9);
   box(base, graphite, 0, 0, 10, 240, 240, 20, 11);
   for (const x of [-100, 100]) for (const y of [-100, 100]) screw(base, x, y, 20, 8);
   shaft(base, alloy, 0, 0, 30, 99, 20);

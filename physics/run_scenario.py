@@ -1,4 +1,4 @@
-"""One blackjack round at design speed in MuJoCo: deal, reveal, cleanup, dump, shoe change.
+"""One blackjack round at design speed in MuJoCo: deal, reveal, cleanup, dump, reset.
 
     .venv/bin/python -m physics.run_scenario            # checks + gripper3d/data/scenario.json
 
@@ -6,7 +6,7 @@ Pipeline (real time, no slow-motion):
   deal      16 initial cards from the spring magazine, then hit and double
   reveal    turn the hole card, draw on 16, settle on 19
   cleanup   scoop sweeps the dealer cards, the S1->S7 arc, dumps into the bin  target < 5 s
-  shoe      the two-cassette shuttle swaps cassettes  target < 30 s
+  reset     return above the stationary magazine
 Timing uses script events and simulated contacts. Studio pauses are illustrative.
 """
 from __future__ import annotations
@@ -37,7 +37,7 @@ SWEEP_V = 1.2                       # m/s lip speed on the felt
 ARC_R = 0.645
 HANG = PAD["hang"] + PAD["t"]       # plate to pad face at zero extension
 P_UP = E_GRIP                       # pad extension while travelling: card in the finger plane
-TARGETS = {"deal": 0.650, "cleanup": 5.0, "shoe": 30.0}
+TARGETS = {"deal": 0.650, "cleanup": 5.0}
 
 
 # ----------------------------------------------------------------------------- geometry + timing
@@ -133,7 +133,7 @@ class Script:
             T, timing = dur, smooth
         zf = {"linear": lambda u: u, "early": lambda u: smooth(u / 0.6),
               "late": lambda u: smooth((u - 0.4) / 0.6)}["early" if z == "shoe" else z]
-        # Clear the cassette with the folded scoop before descending onto the stack.
+        # Clear the magazine with the folded scoop before descending onto the stack.
         hop, start, span = (.055, .68, .32) if z == "shoe" else (.008 if z == "early" else 0., .85, .15)
 
         def fn(u, a=p0, b=pose):
@@ -229,7 +229,7 @@ FLIP_T = 0.232
 LEAD = 0.025                                # the pad stroke starts this long before the arm arrives
 
 
-PICK_GAP = 0.012                            # pad face above the card while the arm arrives (fingers clear the cassettes)
+PICK_GAP = 0.012                            # pad face above the card while the arm arrives (fingers clear the magazine)
 
 
 def pick(S):
@@ -254,7 +254,7 @@ def place(S, marks=None):
 def build_scenario():
     sx, sy = SHOE["pos"]
     t = CARD["t"]
-    S = Script((sx, sy, 0.16, 0.0))
+    S = Script((sx, sy, SHOE["standby"], 0.0))
     S.set("scoop", 0.87)                    # folded while dealing
     S.set("pad", P_UP)
     S.wait(0.3)
@@ -280,7 +280,7 @@ def build_scenario():
         S.wait(.026)
         S.go((exit_x,sy,pickup_z,0.),dur=.095)
         S.set("pad", P_UP,.018)
-        S.go((exit_x,sy,.169,0.),dur=.068)
+        S.go((exit_x,sy,.283,0.),dur=.068)
         if k != HOLE:
             flip_sequence(S, S.t, math.pi)
             marks["flips"].append((S.t,S.t+FLIP_T))
@@ -334,7 +334,7 @@ def build_scenario():
         marks["requests"].append(S.t)
         return_to_shoe()
         serve(i)
-    S.go((sx, sy, .16, 0), z="early")
+    S.go((sx, sy, SHOE["standby"], 0), z="early")
     S.caption(t0, S.t, "5 · Krupiye oynar",
               f"Krupiye {total(dealer[:2])} ile kart çeker. 17 ve üzerinde durur.", 5)
     marks["settle"] = S.t
@@ -369,7 +369,7 @@ def build_cleanup(S, marks):
     S.set("scoop", TILT, 0.10, at=t1 + t_dec - 0.04)
     S.caption(t1, S.t, "8 · Ortadan başla", "Faraş krupiye kartlarının altına girer. Kartlar rampadan kayar, huni onları ortalar, alt silindir her yeni kartı destenin altına sürer; kapak desteyi yerinde tutar.", 8)
 
-    # transit to the start of the arc, high enough for the fingers to clear the cassettes
+    # transit to the start of the arc, high enough for the fingers to clear the magazine
     t2 = S.t
     th0, th1 = math.radians(-78), math.radians(90)      # braking starts after S7
     a_start = lip_to_tool((ARC_R * math.sin(th0), ARC_R * math.cos(th0)), math.pi - th0)
@@ -421,7 +421,7 @@ def build_cleanup(S, marks):
     marks["dump"] = S.t
     S.caption(t4, S.t, "11 · Alt kapak", "Faraş şeffaf kutunun üstünde durur. Yaylı baskı kalkar. Servo tabanı açar, kartlar kendi ağırlığıyla düşer ve kapak kapanır.", 11)
 
-    # fold, then the shoe change
+    # fold, then return to the same pickup point
     t5 = S.t
     S.set("roller", 0.0, 0.1)
     S.set("guide", 0.0, 0.1)
@@ -429,14 +429,12 @@ def build_cleanup(S, marks):
     S.set("feeder", 0.0, 0.1)
     S.set("scoop", 0.87, 0.3)
     S.go((0.25, 0.45, 0.20, 0.0), vmax=2.0, amax=CARRY_A)
-    marks["shoe_start"] = S.t
-    S.set("shuttle", -SHOE["pitch"], 0.8)
-    S.wait(1.1)
-    marks["shoe_end"] = S.t
     sx, sy = SHOE["pos"]
-    S.go((sx, sy, 0.16, 0.0), dur=0.5)
+    S.go((sx, sy, SHOE["standby"], 0.0), dur=0.5)
     S.wait(0.3)
-    S.caption(t5, S.t, "12 · Deste değişimi", "Bu turda kesme kartı sınırına ulaşıldığı varsayılır. Mekik 105 mm kayar ve kaset B, A’nın yerini alır. Aparat yeni turun ilk kartının üstüne gelir.", 12)
+    marks["park"] = S.t - .05
+    S.caption(t5, S.t, "12 · Yeni ele hazır",
+              f"Tek şeffaf haznede {SHOE['capacity']-N_CARDS} kart kaldı. Yay bir sonraki kartı üst dayamaya bastırır. Kol aynı alma noktasına döner.", 12)
     marks["end"] = S.t
 
 
@@ -449,7 +447,7 @@ def quat_to_mat(q):
     return m.reshape(3, 3)
 
 
-TRACKED = ["tool", "pad", "feed", "rotor", "finger_up", "scoop", "roller", "guide", "feeder", "presser", "carriage", "follower", "trapdoor", "liner"]
+TRACKED = ["tool", "pad", "feed", "rotor", "finger_up", "scoop", "roller", "guide", "feeder", "presser", "magazine", "follower", "trapdoor", "liner"]
 
 
 def run(fps: int = 100, probe=None, t_stop=None, script=None, init_cards=None) -> dict:
@@ -469,7 +467,7 @@ def run(fps: int = 100, probe=None, t_stop=None, script=None, init_cards=None) -
         data.qpos[model.jnt_qposadr[model.joint("tool_free").id]:][:3] = script.tool_at(0.0)[:3]
     tool_mocap = model.body("tool_target").mocapid[0]
     cards = [n for n, *_ in shoe_cards()]
-    actuators = ["pad", "feed", "flip", "cam", "scoop", "roller", "guide", "feeder", "press_lift", "shuttle", "gate"]
+    actuators = ["pad", "feed", "flip", "cam", "scoop", "roller", "guide", "feeder", "press_lift", "gate"]
     act_id = {a: model.actuator(a).id for a in actuators}
     pad_geom = model.geom("pad_g").id
     roller_geom = model.geom("roller_g").id
@@ -576,10 +574,10 @@ def run(fps: int = 100, probe=None, t_stop=None, script=None, init_cards=None) -
         while rel_i < len(marks["release"]) and data.time >= marks["release"][rel_i] + 0.05:
             release_snap.append({n: (data.body(n).xpos.copy(), data.body(n).xquat.copy()) for n in cards})
             rel_i += 1
-        for key in ("reveal", "dump", "shoe_end"):
+        for key in ("reveal", "dump", "park"):
             if key in marks and key not in snaps and data.time >= marks[key] + (0.05 if key == "reveal" else 0.0):
                 snaps[key] = {n: (data.body(n).xpos.copy(), data.body(n).xquat.copy()) for n in cards}
-                snaps[key]["_carriage"] = data.body("carriage").xpos.copy()
+                snaps[key]["_feed"] = data.joint("spring").qpos[0]
         if "cleanup_start" in marks and data.time >= marks["cleanup_start"] and step % 8 == 0:
             sp, R = data.xpos[scoop_id].copy(), data.xmat[scoop_id].reshape(3, 3).copy()
             inside = 0
@@ -593,9 +591,6 @@ def run(fps: int = 100, probe=None, t_stop=None, script=None, init_cards=None) -
                 clear_t = data.time
             if "gate_open" in marks and data.time >= marks["gate_open"] - 0.001 and "seat" not in snaps:
                 snaps["seat"] = {n: (R.T @ (data.body(n).xpos - sp), R.T @ quat_to_mat(data.body(n).xquat)) for n in cards}
-        if "shoe_start" in marks and data.time >= marks["shoe_start"] and "shoe_done" not in snaps:
-            if abs(data.joint("shuttle").qpos[0] + SHOE["pitch"]) < 0.0005 and abs(data.joint("shuttle").qvel[0]) < 0.005:
-                snaps["shoe_done"] = data.time
         if step % every == 0:
             frames.append({
                 "t": round(data.time, 4),
@@ -645,8 +640,7 @@ def timing_summary(r):
     t0 = m["cleanup_start"]
     return {"deal_cycles": [round(c, 4) for c in cyc],
             "clear": None if r["clear_t"] is None else round(r["clear_t"] - t0, 3),
-            "cleanup_total": round(m["dump"] - t0, 3),
-            "shoe": None if "shoe_done" not in r["snaps"] else round(r["snaps"]["shoe_done"] - m["shoe_start"], 3)}
+            "cleanup_total": round(m["dump"] - t0, 3)}
 
 
 def evaluate(r, cards) -> list[dict]:
@@ -729,15 +723,13 @@ def evaluate(r, cards) -> list[dict]:
                 and abs(pos[1] - by) + extent[1] <= bl / 2 + 5e-5
                 and pos[2] + extent[2] <= BIN["top"] and pos[2] - extent[2] >= BIN["floor"] - 5e-5)
 
-    in_bin = [n for n in cards if all(inside_bin(r["snaps"][key][n]) for key in ("dump", "shoe_end"))]
+    in_bin = [n for n in cards if all(inside_bin(r["snaps"][key][n]) for key in ("dump", "park"))]
     check("Boşaltma dahil temizlik < 5 s, 19 kart kutuda", len(in_bin) == len(cards) and tm["cleanup_total"] < TARGETS["cleanup"],
           f"{tm['cleanup_total']:.2f} s, kutuda {len(in_bin)}/{len(cards)}")
 
-    shoe = tm["shoe"]
-    car = r["snaps"]["shoe_end"]["_carriage"]
-    check("Deste değişimi < 30 s", shoe is not None and shoe < TARGETS["shoe"],
-          f"{shoe:.2f} s; kaset B kart alma noktasında (hata {abs(car[0] + SHOE['pitch'] - SHOE['pos'][0]) * 1000:.2f} mm)"
-          if shoe is not None else "mekik yerine oturmadı")
+    lift = r["snaps"]["park"]["_feed"]
+    check("Yaylı hazne sonraki kartı sundu", abs(lift - N_CARDS*CARD["t"]) < .0001,
+          f"platform {lift*1000:.2f} mm yükseldi, haznede {SHOE['capacity']-N_CARDS} kart kaldı")
 
     pen = r["pen"]
     pair = pen["held_pair"]

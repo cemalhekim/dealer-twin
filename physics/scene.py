@@ -1,4 +1,4 @@
-"""MuJoCo scene: table, two-cassette shoe, discard bin, playing cards and the end effector.
+"""MuJoCo scene: table, fixed spring magazine, discard bin, playing cards and the end effector.
 
 Frame: x right (dealer view), y towards the players, z up, metres, kg, N.
 The end effector (EOAT) is a free body welded to a mocap target: the arm follows the
@@ -49,8 +49,8 @@ GUIDE = {"r": 0.006, "len": 0.100, "s": 0.050}                        # sprung h
 GATE = (-.082, 0., -.019)  # pivot under the ramp, clear of the 63 mm card
 LIP_IN_TOOL = (HINGE[0] - SCOOP["reach"], HINGE[2] - SCOOP["drop"])
 
-SHOE = {"pos": (-0.345, 0.135), "inner": (0.0634, 0.0886), "wall": 0.006, "top": 0.050, "stack_top": 0.051,
-        "pitch": -0.105}                                # cassette B one pitch to -x; the shuttle swaps them
+SHOE = {"pos": (-0.345, 0.025), "inner": (0.0634, 0.0886), "wall": 0.004,
+        "capacity": 416, "stack_top": 0.165, "standby": 0.275}
 BIN = {"pos": (0.45, 0.035), "inner": (0.12, 0.15), "wall": 0.005, "top": 0.080, "floor": 0.012}
 
 NAP = 0.0006       # lip runs 0.6 mm into the felt nap; the scoop does not collide with the felt
@@ -140,10 +140,10 @@ def _qz(a):
 
 
 def shoe_cards() -> list[tuple[str, float, float, float]]:
-    """The round's cards prepared in cassette A (all backs up): (name, x, y, z); c01 on top (dealt first)."""
+    """The round's cards in the magazine (all backs up): (name, x, y, z); c01 on top (dealt first)."""
     sx, sy = SHOE["pos"]
     t = CARD["t"]
-    base = SHOE["stack_top"] - N_CARDS * t             # static stack top under the dynamic cards
+    base = SHOE["stack_top"] - N_CARDS * t             # top of reserve pack under the dynamic cards
     return [(f"c{k + 1:02d}", sx, sy, base + (N_CARDS - 1 - k) * t + t / 2 + 0.000001 * (N_CARDS - k))
             for k in range(N_CARDS)]
 
@@ -159,34 +159,33 @@ def build_mjcf() -> str:
     bwall = BIN["wall"]
     dyn_base = SHOE["stack_top"] - N_CARDS * c["t"]
 
-    def cassette(tag, dx, stack_top):
-        col = "0.12 0.12 0.13 1"
-        top = SHOE["stack_top"]
-        gate = top - .00042
-        parts = [
-            _box(f"{tag}_wall_l", (dx - iw/2-w/2, 0, top/2), (w/2, il/2+w, top/2), col, "hard"),
-            _box(f"{tag}_wall_r", (dx + iw/2+w/2, 0, gate/2), (w/2, il/2+w, gate/2), col, "hard"),
-        ]
-        for sign, side in [(-1, "b"), (1, "f")]:
-            parts.append(_box(f"{tag}_wall_{side}", (dx,sign*(il+w)/2,top/2),
-                              (iw/2,w/2,top/2), col,"hard"))
-            parts.append(_box(f"{tag}_stop_{side}", (dx,sign*(il/2+.001),top+.001),
-                              (iw/2,.004,.001), col,"hard"))
-        if tag == "cassA":
-            parts.append(f'<body name="follower" pos="0 0 {stack_top-.002}">'
-                         '<joint name="spring" type="slide" axis="0 0 1" stiffness="60" springref=".012" damping="4" range="-.003 .0057"/>'
-                         + _box("platform",(0,0,0),(.031,.043,.002),col,"hard",'mass=".018"') + '</body>')
-        else:
-            parts.append(_box(f"{tag}_stack",(dx,0,stack_top/2),(c["w"]/2,c["l"]/2,stack_top/2),col,"hard"))
-        return "".join(parts)
-
-    carriage = (
-        f'<body name="carriage" pos="{sx} {sy} 0">'
-        f'<joint name="shuttle" type="slide" axis="1 0 0" range="0 {-SHOE["pitch"]}" damping="20" armature="0.5"/>'
-        + cassette("cassA", 0.0, dyn_base)
-        + cassette("cassB", SHOE["pitch"], SHOE["stack_top"])
-        + _box("rail", (SHOE["pitch"] / 2 - 0.05, 0, 0.002), (SHOE["pitch"] / 2 + 0.09, 0.03, 0.002), "0.3 0.3 0.33 1", "ghost", 'mass="0.5"')
-        + '</body>')
+    # The unplayed cards ride with the spring plate as one rigid pack.
+    remaining = SHOE["capacity"] - N_CARDS
+    height = remaining * c["t"]
+    mass = remaining * c["mass"]
+    top = SHOE["stack_top"]
+    gate = top - .00042
+    col = "0.12 0.12 0.13 1"
+    magazine = [
+        f'<body name="magazine" pos="{sx} {sy} 0">',
+        _box("mag_wall_l", (-(iw+w)/2, 0, top/2), (w/2, il/2+w, top/2), col, "hard"),
+        _box("mag_wall_r", ((iw+w)/2, 0, gate/2), (w/2, il/2+w, gate/2), col, "hard"),
+    ]
+    for sign, side in [(-1, "b"), (1, "f")]:
+        magazine.append(_box(f"mag_wall_{side}", (0, sign*(il+w)/2, top/2),
+                             (iw/2, w/2, top/2), col, "hard"))
+        magazine.append(_box(f"mag_stop_{side}", (0, sign*(il/2+.001), top+.001),
+                             (iw/2, .004, .001), col, "hard"))
+    # Preload balances the pack weight plus the force at the retaining lips.
+    preload = .012 + mass * 9.81 / 60
+    magazine.extend([
+        f'<body name="follower" pos="0 0 {dyn_base-height-.002}">',
+        f'<joint name="spring" type="slide" axis="0 0 1" stiffness="60" springref="{preload}" '
+        f'damping="8" range="-.003 {N_CARDS*c["t"]}"/>',
+        _box("platform", (0,0,0), (.031,.043,.002), col, "hard", 'mass=".018"'),
+        _box("reserve_stack", (0,0,.002+height/2), (hc[0],hc[1],height/2), col, "hard", f'mass="{mass}"'),
+        '</body></body>',
+    ])
 
     statics = [
         '<geom name="felt" type="plane" pos="0 0.45 0" size="1.0 0.6 0.01" rgba="0.06 0.36 0.24 1" class="felt"/>',
@@ -355,8 +354,8 @@ def build_mjcf() -> str:
         + '</body></body>')
 
     tool = (
-        f'<body name="tool_target" mocap="true" pos="{sx} {sy} 0.16"/>'
-        f'<body name="tool" pos="{sx} {sy} 0.16" gravcomp="1"><freejoint name="tool_free"/>'
+        f'<body name="tool_target" mocap="true" pos="{sx} {sy} {SHOE["standby"]}"/>'
+        f'<body name="tool" pos="{sx} {sy} {SHOE["standby"]}" gravcomp="1"><freejoint name="tool_free"/>'
         + _box("plate", (-0.030, 0, 0), (PLATE["x"] / 2, PLATE["y"] / 2, PLATE["t"] / 2), "0.13 0.13 0.15 1", "tool")
         + '<geom name="flange" type="cylinder" pos="0 0 0.012" size="0.028 0.008" rgba="0.6 0.6 0.62 1" class="ghost"/>'
         + '<geom name="quill" type="cylinder" pos="0 0 0.12" size="0.010 0.10" rgba="0.75 0.75 0.78 1" class="ghost"/>'
@@ -393,7 +392,7 @@ def build_mjcf() -> str:
   <worldbody>
     <light pos="0 0.4 2" dir="0 0 -1"/>
     {''.join(statics)}
-    {carriage}
+    {''.join(magazine)}
     {card_xml}
     {tool}
   </worldbody>
@@ -410,7 +409,6 @@ def build_mjcf() -> str:
     <velocity name="feeder" joint="feed_spin" kv="0.0005" ctrlrange="-250 250" forcerange="-0.0024 0.0024"/>
     <position name="gate" joint="gate" kp="800" kv="1.4" ctrlrange="0 1.57"/>
     <position name="press_lift" joint="press" kp="1000" ctrlrange="0 0.015" forcerange="0 2"/>
-    <position name="shuttle" joint="shuttle" kp="4000" kv="400" ctrlrange="0 {-SHOE['pitch']}"/>
   </actuator>
   <equality>
     <weld name="arm" body1="tool_target" body2="tool" solref="0.002 1" solimp="0.99 0.999 0.0002"/>
