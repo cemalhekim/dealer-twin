@@ -48,38 +48,18 @@ ${row("Temizlik + boşaltma", fmt(`${tm.cleanup_total.toFixed(2)} s`, tm.cleanup
 ${row("Deste (kaset) değişimi", fmt(`${tm.shoe.toFixed(2)} s`, tm.shoe < tg.shoe), `&lt; ${tg.shoe} s`)}
 </table>`;
 
+const ui=readFileSync("src/viewer.css","utf8");
+const passed=S.checks.filter(c=>c.ok).length;
 const html = `<!doctype html>
 <html lang="tr"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Krupiye robotu uç aparatı — tek vakum + çevirme parmakları + faraş (MuJoCo kaydı)</title>
 <style>
-:root{--bg:#0f1216;--panel:#171b21;--line:#262c35;--ink:#e7ebf0;--dim:#9aa5b1;--acc:#ff9a3c;--ok:#47c98a;--bad:#ff5d5d;--cy:#38e1ff}
-*{box-sizing:border-box}html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
-#app{display:grid;grid-template-columns:250px 1fr 330px;grid-template-rows:auto 1fr auto;height:100vh}
-header{grid-column:1/4;display:flex;align-items:baseline;gap:14px;padding:10px 16px;border-bottom:1px solid var(--line)}
-header h1{font-size:16px;margin:0;font-weight:650}header span{color:var(--dim);font-size:13px}
-aside{background:var(--panel);overflow:auto;padding:12px}
-aside h2{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--dim);margin:6px 0 8px;font-weight:600}
-#steps{list-style:none;margin:0;padding:0}#steps li{padding:7px 9px;border-radius:7px;cursor:pointer;color:var(--dim);margin-bottom:2px}
-#steps li:hover{background:#1f252d}#steps li.active{background:#24303d;color:var(--ink);box-shadow:inset 3px 0 0 var(--acc)}
-#steps b{font-weight:550}
-main{position:relative;overflow:hidden}#view{position:absolute;inset:0}
 .labels{position:absolute;inset:0;pointer-events:none}.labels.hide .tag{display:none}
 .tag{font-size:11.5px;color:#fff;background:rgba(14,17,22,.78);border:1px solid rgba(255,255,255,.18);padding:2px 7px;border-radius:5px;white-space:nowrap;transform:translateY(-14px)}
 .tag small{color:var(--dim)}.tag.accent{border-color:#fff}.tag.card{border-color:#e9c46a}
 .tag.vac{background:rgba(0,90,110,.85);border-color:var(--cy);color:#dffaff;font-weight:650}
 .spot{font-size:11px;color:rgba(233,226,198,.75);font-weight:600}
-#cap{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);width:min(760px,92%);background:rgba(13,16,20,.86);border:1px solid var(--line);border-radius:12px;padding:12px 16px;backdrop-filter:blur(6px)}
-#cap-title{font-weight:650;color:var(--acc);font-size:15px}#cap-text{margin-top:3px;font-size:15px}
-#inst{position:absolute;left:12px;top:12px;display:flex;gap:6px;flex-wrap:wrap}
-#inst div{background:rgba(13,16,20,.82);border:1px solid var(--line);border-radius:8px;padding:5px 9px;font-size:12px;color:var(--dim)}
-#inst b{color:var(--ink);font-variant-numeric:tabular-nums;margin-left:4px}#inst b.on{color:var(--cy)}
-footer{grid-column:1/4;display:flex;align-items:center;gap:10px;padding:8px 14px;border-top:1px solid var(--line);background:var(--panel)}
-button,select{background:#222831;color:var(--ink);border:1px solid #333b46;border-radius:7px;padding:6px 10px;font:inherit;font-size:13px;cursor:pointer}
-button.on{border-color:var(--acc);color:var(--acc)}#play{width:44px}
-#tl{position:relative;flex:1}#scrub{width:100%;accent-color:var(--acc)}#marks{position:absolute;left:0;right:0;top:-3px;height:6px;pointer-events:none}
-#marks span{position:absolute;width:2px;height:6px;background:#56606c}
-.grp{display:flex;gap:4px}
 #checks{list-style:none;margin:0;padding:0}#checks li{display:flex;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)}
 #checks li>span{font-weight:700;width:14px}#checks .ok>span{color:var(--ok)}#checks .bad>span{color:var(--bad)}
 #checks b{font-weight:550;display:block}#checks small{color:var(--dim)}
@@ -89,42 +69,48 @@ table{width:100%;border-collapse:collapse;font-size:12.5px}th{text-align:left;co
 .note{color:var(--dim);font-size:12px;margin-top:8px}
 .profile{width:100%;background:#11151a;border:1px solid var(--line);border-radius:8px;margin:4px 0 4px}
 .profile .dim{fill:#cfd8e2;font-size:9px}
-.legend{font-size:12px;color:var(--dim);margin-top:10px}
+${ui}
 </style></head><body>
 <div id="app">
-<header><h1>Krupiye robotu uç aparatı: tek vakum pedi + yaylı çevirme parmakları + faraş</h1><span>MuJoCo fizik kaydının 3D oynatımı · dağıtım → temizlik → deste değişimi</span></header>
-<aside><h2>Adımlar</h2><ol id="steps"></ol>
-<p class="legend">Boşluk: oynat/durdur · ←/→: 1 s ileri/geri · fareyle döndür, kaydır ile yakınlaş. Bir adıma tıklayınca otomatik kamera o adıma gider.</p></aside>
+<header>
+<div class="wordmark"><svg width="26" height="24" viewBox="0 0 26 24" fill="none" aria-hidden="true"><path d="M2 21L13 2l11 19h-6L13 12l-5 9Z" fill="#ff8038"/></svg>ASTRA</div>
+<h1>Robotik krupiye</h1>
+<div class="metrics"><span>Dağıtım <b>${Math.round(Math.max(...cyc)*1000)} ms</b></span><span>Temizlik <b>${tm.cleanup_total.toFixed(2)} s</b></span><span>Kaset <b>${tm.shoe.toFixed(2)} s</b></span></div>
+<button id="report" aria-expanded="false" aria-controls="results">Fizik raporu <b class="${passed===S.checks.length?'ok':'bad'}">${passed}/${S.checks.length}</b> <span>↗</span></button>
+</header>
+<aside id="chapters"><h2>İşlem sırası</h2><ol id="steps"></ol>
+<div id="cap"><div id="cap-title"></div><div id="cap-text"></div></div>
+<div class="legend">Boşluk · Oynat / durdur<br>← → · Bir saniye ileri / geri<br>Fare · Döndür / yakınlaştır</div></aside>
 <main><div id="view"></div>
-<div id="inst"><div>Vakum<b id="i-vac">kapalı</b></div><div>Ped stroku<b id="i-pad"></b></div><div>Parmak beslemesi<b id="i-feed"></b></div><div>Çevirme<b id="i-flip"></b></div><div>Parmaklar<b id="i-clamp"></b></div><div>Faraş açısı<b id="i-scoop"></b></div><div>Giriş silindiri<b id="i-roll"></b></div><div>Gerçek zaman<b id="i-time"></b></div></div>
-<div id="cap"><div id="cap-title"></div><div id="cap-text"></div></div></main>
-<aside>
+<div id="views"><button id="auto">Otomatik</button><button data-view="genel">Genel</button><button data-view="ust">Üstten</button><button data-view="oyuncu">Oyuncu</button><button data-view="arac">Takip</button></div>
+<div id="layers"><button id="lab">Etiketler</button><button id="armt" class="on">Robot kolu</button></div>
+<div id="inst"><div>Vakum<b id="i-vac"></b></div><div>Ped stroku<b id="i-pad"></b></div><div>Besleme<b id="i-feed"></b></div><div>Çevirme<b id="i-flip"></b></div><div>Parmaklar<b id="i-clamp"></b></div><div>Faraş açısı<b id="i-scoop"></b></div><div>Giriş silindiri<b id="i-roll"></b></div></div>
+</main>
+<aside id="results" hidden><button id="close" aria-label="Raporu kapat">×</button>
 <h2>Süreler ve hedefler</h2>${timing}
-<h2 style="margin-top:14px">Faraş kesiti</h2>${profile}
-<h2 style="margin-top:14px">Fizik doğrulaması <span id="check-sum"></span></h2><div id="meta"></div><ul id="checks"></ul>
+<h2>Faraş kesiti</h2>${profile}
+<h2>Fizik doğrulaması <span id="check-sum"></span></h2><div id="meta"></div><ul id="checks"></ul>
 <h2 style="margin-top:14px">Tasarım değerleri</h2>
 <table>
 <tr><td>Kart</td><td>63 × 88 × 0,3 mm, 1,8 g</td></tr>
 <tr><td>Vakum pedi</td><td>tek ped 50 × 64 mm köpük dudaklı, voice-coil Z strok 50 mm; −20 kPa, %40 emniyetle 20,5 N</td></tr>
 <tr><td>Çevirme ünitesi</td><td>lineer besleme 12 mm (parmak kartın kenarını 10 mm kavrar), servo 180°, yaylı üst parmak 2 N ön yük, 25° pahlı uçlar, kam ile açılır</td></tr>
 <tr><td>Hole card akışı</td><td>ped tutar → parmaklar kavrar → vakum kapanır, ped çekilir → servo 180° → ped iner, vakum açılır → parmaklar bırakır; uçuş sırasında, 232 ms</td></tr>
-<tr><td>Kol</td><td>SCARA sınıfı, 4 m/s, 45 m/s² (dağıtım); kart taşırken 10 m/s²</td></tr>
+<tr><td>Kol</td><td>Dağıtım profili 4 m/s ve 45 m/s². Z hareketiyle birlikte komut tepe değerleri 4,05 m/s ve 149,44 m/s².</td></tr>
 <tr><td>Faraş</td><td>150 mm ağız → 94 mm oturak (huni), rampa 17,7° → 0° düzleşir; oturak kartın %75'ini taşır, %25'i rampaya taşar</td></tr>
-<tr><td>Faraş içi</td><td>Ø22 köpük giriş silindiri (1,65 m/s), yaylı bastırma silindiri, Ø12 alt besleme silindiri, yaylı baskı plakası (0,24 N ön yük, 15 mm strok)</td></tr>
+<tr><td>Faraş içi</td><td>Ø22 köpük giriş silindiri (1,65 m/s), yaylı bastırma silindiri, Ø12 alt besleme silindiri, yaylı baskı plakası (0,24 N ön yük, 15 mm strok, boşaltmada 2 N kaldırıcı)</td></tr>
 <tr><td>Temizlik</td><td>krupiye kartları ortadan, sonra S1→S7 yayı (r 645 mm) + 0,30 m düz çıkış, 1,2 m/s; fren 6 m/s²</td></tr>
 <tr><td>Deste değişimi</td><td>iki kasetli mekik, 105 mm kayar</td></tr>
 <tr><td>Sürtünme (model)</td><td>kart–keçe 0,55 · kart–kart 0,30 · bıçak 0,10 · taban 0,15 · parmak 0,8</td></tr>
 </table>
-<p class="note">Değerler tasarım/model değerleridir; donanımda ölçülmedi. Robot kolu (SCARA) yalnızca görsel bağlamdır; simülasyonda aparat, kola bağlı kabul edilen bir hedefe kaynaklı serbest gövdedir. Kartlar rijit kutu olarak modellendi (bükülme ve hava direnci yok); kasetlerdeki kalan kartlar sabit yığındır. Parmakları açan kam yalnızca itebilen bir aktüatörle temsil edildi. Faraş taban parçaları görüntüde sınır kutuları olarak çizildi; fizikte dışbükey mesh'tir. Görünürlük için 0,2 mm bıçak 1,2 mm kalınlıkta çizildi.</p>
+<p class="note">Değerler tasarım/model değerleridir; donanımda ölçülmedi. SCARA kolu, mil yatakları, yaylar ve bağlantı detayları görseldir. Simülasyonda aparat, kola bağlı kabul edilen bir hedefe kaynaklı serbest gövdedir. Kartlar rijit kutu olarak modellendi (bükülme ve hava direnci yok); kasetlerdeki kalan kartlar sabit yığındır. Parmakları açan kam yalnızca itebilen bir aktüatörle temsil edildi. Faraş tabanı görselde kutularla temsil edilir. Kart köşeleri ve parmak uçlarının kaplaması yalnızca görselde yuvarlatılmıştır.</p>
 </aside>
 <footer>
-<button id="play">▶</button>
-<select id="speed"><option value="0.1">0,1×</option><option value="0.25" selected>0,25×</option><option value="0.5">0,5×</option><option value="1">1× (gerçek)</option></select>
-<div id="tl"><div id="marks"></div><input id="scrub" type="range" min="0" step="0.01" value="0"></div>
-<button id="auto">Otomatik kamera</button>
-<div class="grp"><button data-view="genel">Genel</button><button data-view="ust">Üstten</button><button data-view="oyuncu">Oyuncu tarafı</button><button data-view="arac">Aparatı takip</button></div>
-<button id="lab">Etiketler</button><button id="armt" class="on">Robot kolu</button>
-</footer></div>
+<button id="play" aria-label="Oynat veya durdur">▶</button>
+<select id="speed" aria-label="Oynatma hızı"><option value="0.1">0,1×</option><option value="0.25" selected>0,25×</option><option value="0.5">0,5×</option><option value="1">1× (gerçek)</option></select>
+<div id="tl"><div id="marks"></div><input id="scrub" aria-label="Zaman" type="range" min="0" step="0.01" value="0"></div>
+<div class="clock"><b id="i-time"></b> / ${S.meta.duration.toFixed(2)} s</div>
+<span class="record">MuJoCo · ${S.meta.fps} fps</span></footer></div>
 <script>window.SCENARIO=${data};</script>
 <script>${bundle}</script>
 </body></html>`;

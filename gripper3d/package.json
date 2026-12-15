@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "test": "node check-assembly.mjs",
     "build": "esbuild src/main.js --bundle --format=iife --minify --outfile=dist/bundle.js && node build.mjs"
   },
   "devDependencies": {

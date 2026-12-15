@@ -1,6 +1,8 @@
 // 3D viewer for the dealer EOAT: plays back a MuJoCo recording (physics/run_scenario.py).
 // Physics frame: x right, y towards the players, z up (metres). three.js is y-up, so every
 // physics object lives in `world`, rotated -90 deg about x.
+import { assembly, scara } from "./hardware.js";
+import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { CSS2DRenderer, CSS2DObject } from "three/addons/renderers/CSS2DRenderer.js";
@@ -15,13 +17,13 @@ const params = new URLSearchParams(location.search);
 
 // ------------------------------------------------------------------ renderer, scene, camera
 const host = document.getElementById("view");
-const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.05;
+renderer.toneMappingExposure = 0.85;
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.type = THREE.PCFShadowMap;
 host.appendChild(renderer.domElement);
 
 const labelRenderer = new CSS2DRenderer();
@@ -29,23 +31,26 @@ labelRenderer.domElement.className = "labels";
 host.appendChild(labelRenderer.domElement);
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x14171c);
+
 const pmrem = new THREE.PMREMGenerator(renderer);
 scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-scene.environmentIntensity = 0.55;
+scene.environmentIntensity = 0.95;
+const rimLight = new THREE.DirectionalLight(0xc8dfff, 1.25);
+rimLight.position.set(-1, 1, -1.7);
+scene.add(rimLight);
 
-const camera = new THREE.PerspectiveCamera(38, 1, 0.005, 20);
+const camera = new THREE.PerspectiveCamera(38, 1, 0.009, 20);
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
 controls.dampingFactor = 0.08;
 
-const sun = new THREE.DirectionalLight(0xffffff, 2.2);
+const sun = new THREE.DirectionalLight(0xfff4de, 1.5);
 sun.position.set(0.6, 2.2, 0.9);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
 Object.assign(sun.shadow.camera, { left: -1.1, right: 1.1, top: 1.1, bottom: -1.1, near: 0.5, far: 4 });
 sun.shadow.bias = -0.0004;
-scene.add(sun, new THREE.HemisphereLight(0xdfe8ff, 0x20301f, 0.5));
+scene.add(sun, new THREE.HemisphereLight(0xdfe8ff, 0x20301f, 0.25));
 
 const world = new THREE.Group();
 world.rotation.x = -Math.PI / 2;
@@ -78,20 +83,38 @@ function cardFace(label) {
     g.strokeRect(6, 6, w - 12, h - 12);
     g.fillStyle = RED.has(suit) ? "#c8102e" : "#111";
     g.textAlign = "center";
-    g.font = "bold 58px Georgia, serif";
-    g.fillText(rank, 40, 70);
-    g.font = "48px Georgia, serif";
-    g.fillText(suit, 40, 118);
+    g.font = "bold 40px Georgia, serif";
+    g.fillText(rank, 32, 49);
+    g.font = "35px Georgia, serif";
+    g.fillText(suit, 32, 83);
     g.save();
-    g.translate(w - 40, h - 70);
+    g.translate(w - 32, h - 49);
     g.rotate(Math.PI);
-    g.font = "bold 58px Georgia, serif";
+    g.font = "bold 40px Georgia, serif";
     g.fillText(rank, 0, 0);
-    g.font = "48px Georgia, serif";
-    g.fillText(suit, 0, -48);
+    g.font = "35px Georgia, serif";
+    g.fillText(suit, 0, 34);
     g.restore();
-    g.font = "150px Georgia, serif";
-    g.fillText(suit, w / 2, h / 2 + 52);
+    const n = Number(rank);
+    if (n >= 2 && n <= 10) {
+      const rows = n <= 3 ? n : n <= 5 ? 2 : n <= 8 ? 3 : 4;
+      const xs = n <= 3 ? [128] : [79, 177];
+      g.font = "49px Georgia, serif";
+      function pip(x, y) {
+        g.save();
+        g.translate(x, y);
+        if (y > 180) g.rotate(Math.PI);
+        g.fillText(suit, 0, 16);
+        g.restore();
+      }
+      for (const x of xs) for (let i = 0; i < rows; i++) pip(x, 72 + (i * 214) / (rows - 1));
+      if (n === 5 || n === 9) pip(128, 179);
+      if (n === 7 || n === 8 || n === 10) pip(128, 115);
+      if (n === 8 || n === 10) pip(128, 243);
+    } else {
+      g.font = "128px Georgia";
+      g.fillText(suit, 128, 220);
+    }
   });
 }
 const cardBack = canvasTex(256, 358, (g, w, h) => {
@@ -99,6 +122,10 @@ const cardBack = canvasTex(256, 358, (g, w, h) => {
   g.fillRect(0, 0, w, h);
   g.fillStyle = "#1d3f8f";
   g.fillRect(14, 14, w - 28, h - 28);
+  g.save();
+  g.beginPath();
+  g.rect(18, 18, w - 36, h - 36);
+  g.clip();
   g.strokeStyle = "rgba(255,255,255,0.35)";
   g.lineWidth = 3;
   for (let i = -h; i < w + h; i += 18) {
@@ -111,16 +138,32 @@ const cardBack = canvasTex(256, 358, (g, w, h) => {
     g.lineTo(i + h, 0);
     g.stroke();
   }
+  g.restore();
+  g.strokeStyle = "#f1e4be";
+  g.lineWidth = 2;
+  g.strokeRect(21, 21, w - 42, h - 42);
+  g.translate(w / 2, h / 2);
+  for (const s of [-1, 1]) {
+    g.save();
+    g.translate(0, s * 58);
+    for (let i = 0; i < 16; i++) {
+      g.rotate(Math.PI / 8);
+      g.beginPath();
+      g.ellipse(0, 0, 22, 55, 0, 0, Math.PI * 2);
+      g.stroke();
+    }
+    g.restore();
+  }
 });
 const cardEdge = new THREE.MeshStandardMaterial({ color: 0xf2efe6, roughness: 0.6 });
 const backMat = new THREE.MeshStandardMaterial({ map: cardBack, roughness: 0.45 });
 
 const feltTex = canvasTex(1024, 1024, (g, w, h) => {
-  g.fillStyle = "#0d5c3b";
+  g.fillStyle = "#06433e";
   g.fillRect(0, 0, w, h);
   const img = g.getImageData(0, 0, w, h);
   for (let i = 0; i < img.data.length; i += 4) {
-    const n = (Math.random() - 0.5) * 16;
+    const n = (Math.random() - 0.5) * 22;
     img.data[i] += n;
     img.data[i + 1] += n;
     img.data[i + 2] += n;
@@ -131,16 +174,30 @@ feltTex.wrapS = feltTex.wrapT = THREE.RepeatWrapping;
 feltTex.repeat.set(3, 3);
 
 const rollerTex = canvasTex(256, 64, (g, w, h) => {
-  g.fillStyle = "#f2d33c";
+  g.fillStyle = "#cf5723";
   g.fillRect(0, 0, w, h);
-  g.fillStyle = "#b89818";
-  for (let x = 0; x < w; x += 32) g.fillRect(x, 0, 10, h);
+  g.fillStyle = "#8e3915";
+  for (let x = 0; x < w; x += 64) g.fillRect(x, 0, 3, h);
 });
 
 // card identities (rank + suit): c01..c07 first round S1..S7, c08 dealer's up card, c09..c15 second round, c16 hole card
 const CARD_LABEL = {
-  c01: "4♣", c02: "6♠", c03: "Q♦", c04: "9♥", c05: "K♥", c06: "9♦", c07: "5♥", c08: "6♦",
-  c09: "J♥", c10: "3♦", c11: "2♣", c12: "8♣", c13: "7♣", c14: "Q♠", c15: "3♣", c16: "10♣",
+  c01: "4♣",
+  c02: "6♠",
+  c03: "Q♦",
+  c04: "9♥",
+  c05: "K♥",
+  c06: "9♦",
+  c07: "5♥",
+  c08: "6♦",
+  c09: "J♥",
+  c10: "3♦",
+  c11: "2♣",
+  c12: "8♣",
+  c13: "7♣",
+  c14: "Q♠",
+  c15: "3♣",
+  c16: "10♣",
 };
 
 // ------------------------------------------------------------------ table (visual only; the physics felt is the plane z = 0)
@@ -154,7 +211,7 @@ function buildTable() {
   shape.lineTo(-R, -0.12);
   const felt = new THREE.Mesh(
     new THREE.ExtrudeGeometry(shape, { depth: 0.03, bevelEnabled: false, curveSegments: 96 }),
-    new THREE.MeshStandardMaterial({ map: feltTex, roughness: 0.95 }),
+    new THREE.MeshStandardMaterial({ map: feltTex, roughness: 0.97, bumpMap: feltTex, bumpScale: 0.00012 }),
   );
   felt.position.z = -0.03;
   felt.receiveShadow = true;
@@ -162,37 +219,92 @@ function buildTable() {
   // padded rail
   const rail = new THREE.Mesh(
     new THREE.TorusGeometry(R + 0.03, 0.04, 20, 120, Math.PI),
-    new THREE.MeshStandardMaterial({ color: 0x3b2416, roughness: 0.55 }),
+    new THREE.MeshStandardMaterial({ color: 0x18202b, roughness: 0.55 }),
   );
   rail.position.set(0, -0.12, 0.0);
   rail.castShadow = rail.receiveShadow = true;
   g.add(rail);
+  for (const [radius, z] of [
+    [0.978, 0.022],
+    [1.042, 0.022],
+  ]) {
+    const seam = new THREE.Mesh(
+      new THREE.TorusGeometry(radius, 0.0017, 8, 180, Math.PI),
+      new THREE.MeshStandardMaterial({ color: 0xc19654, metalness: 0.63, roughness: 0.34 }),
+    );
+    seam.position.set(0, -0.12, z + 0.003);
+    g.add(seam);
+  }
   // dealer-side apron
   const apron = new THREE.Mesh(
     new THREE.BoxGeometry(2 * R + 0.14, 0.08, 0.06),
-    new THREE.MeshStandardMaterial({ color: 0x2a1a10, roughness: 0.6 }),
+    new THREE.MeshStandardMaterial({ color: 0x18202b, roughness: 0.6 }),
   );
-  apron.position.set(0, -0.16, -0.02);
+  apron.position.set(0, -0.16, -0.033);
   g.add(apron);
   // betting spots S1..S7 (radius 0.62 around the dealer origin)
-  const ringMat = new THREE.MeshBasicMaterial({ color: 0xe9e2c6, transparent: true, opacity: 0.55 });
+  const ringMat = new THREE.MeshStandardMaterial({
+    color: 0xd9bf84,
+    roughness: 0.74,
+    transparent: true,
+    opacity: 0.66,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+  });
   [-69, -46, -23, 0, 23, 46, 69].forEach((deg, i) => {
     const th = (deg * Math.PI) / 180;
-    const ring = new THREE.Mesh(new THREE.RingGeometry(0.068, 0.072, 64), ringMat);
-    ring.position.set(Math.sin(th) * 0.64, Math.cos(th) * 0.64, 0.0004);
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.0685, 0.0705, 64), ringMat);
+    ring.position.set(Math.sin(th) * 0.64, Math.cos(th) * 0.64, 0.00003);
     g.add(ring);
-    const lab = document.createElement("div");
-    lab.className = "spot";
-    lab.textContent = `S${i + 1}`;
-    const o = new CSS2DObject(lab);
-    o.position.set(Math.sin(th) * 0.755, Math.cos(th) * 0.755, 0.001);
-    g.add(o);
+    const inner = new THREE.Mesh(new THREE.RingGeometry(0.064, 0.0646, 96), ringMat);
+    inner.position.copy(ring.position);
+    g.add(inner);
+    const mark = canvasTex(128, 64, (ctx) => {
+      ctx.fillStyle = "#dfce9e";
+      ctx.textAlign = "center";
+      ctx.font = "500 46px Helvetica";
+      ctx.fillText(`S${i + 1}`, 64, 50);
+    });
+    const text = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.046, 0.023),
+      new THREE.MeshBasicMaterial({ map: mark, transparent: true, opacity: 0.85, depthWrite: false }),
+    );
+    text.position.set(Math.sin(th) * 0.735, Math.cos(th) * 0.735, 0.00004);
+    text.rotation.z = Math.PI - th;
+    g.add(text);
   });
+  // Printed trim around the betting arc, inset from the cushion.
+  for (const r of [0.779, 0.785]) {
+    const band = new THREE.Mesh(new THREE.RingGeometry(r, r + 0.0014, 160, 1, 0.21, Math.PI - 0.42), ringMat);
+    band.position.z = 0.00003;
+    g.add(band);
+  }
   // dealer's card zone
   const zone = new THREE.Mesh(new THREE.RingGeometry(0.155, 0.158, 64, 1, 0, Math.PI * 2), ringMat);
-  zone.position.set(0.04, 0.42, 0.0004);
+  zone.position.set(0.04, 0.42, 0.00003);
   zone.scale.set(1, 0.42, 1);
   g.add(zone);
+  // Soft contact falloff around the floor mounts, beneath the cast shadows.
+  const shade = canvasTex(128, 128, (ctx) => {
+    const fade = ctx.createRadialGradient(64, 64, 15, 64, 64, 64);
+    fade.addColorStop(0, "#000d");
+    fade.addColorStop(1, "#0000");
+    ctx.fillStyle = fade;
+    ctx.fillRect(0, 0, 128, 128);
+  });
+  for (const [x, y, w, h] of [
+    [0, -0.055, 0.245, 0.21],
+    [0, 0.25, 0.49, 0.21],
+    [0.45, -0.04, 0.23, 0.25],
+  ]) {
+    const shadow = new THREE.Mesh(
+      new THREE.PlaneGeometry(w, h),
+      new THREE.MeshBasicMaterial({ map: shade, transparent: true, depthWrite: false, opacity: 0.73 }),
+    );
+    shadow.position.set(x, y, 0.00006);
+    g.add(shadow);
+  }
   return g;
 }
 world.add(buildTable());
@@ -202,7 +314,8 @@ const MAT = {};
 function mat(key, make) {
   return MAT[key] || (MAT[key] = make());
 }
-const std = (color, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.5, metalness: 0.1, ...extra });
+const std = (color, extra = {}) =>
+  new THREE.MeshStandardMaterial({ color, roughness: 0.5, metalness: 0.1, ...extra });
 
 const STYLE = {
   plate: () => mat("cfrp", () => std(0x1d1f24, { roughness: 0.35, metalness: 0.3 })),
@@ -212,15 +325,19 @@ const STYLE = {
   rod: () => mat("rod", () => std(0xd8dade, { metalness: 0.9, roughness: 0.2 })),
   pad: () => mat("pad", () => std(0x2a2c31, { roughness: 0.8 })),
   dark: () => mat("servo", () => std(0x22252b, { roughness: 0.4 })),
-  finger: () => mat("finger", () => std(0x3c8dde, { roughness: 0.35, metalness: 0.3 })),
-  floor: () => mat("scoop", () => std(0xd98a2b, { roughness: 0.4, transparent: true, opacity: 0.82 })),
-  wall: () => mat("wall", () => std(0xd98a2b, { roughness: 0.4, transparent: true, opacity: 0.3, depthWrite: false })),
-  presser: () => mat("presser", () => std(0xb04fd6, { roughness: 0.4, transparent: true, opacity: 0.55, depthWrite: false })),
-  lip: () => mat("lip", () => std(0xffffff, { roughness: 0.25, emissive: 0xffffff, emissiveIntensity: 0.35 })),
+  finger: () => mat("finger", () => std(0xc58b49, { roughness: 0.35, metalness: 0.3 })),
+  floor: () => mat("scoop", () => std(0x9ca9b4, { roughness: 0.32, metalness: 0.77 })),
+  wall: () =>
+    mat("wall", () =>
+      std(0x9ec9da, { roughness: 0.19, transparent: true, opacity: 0.42, depthWrite: false }),
+    ),
+  presser: () => mat("presser", () => std(0x697984, { roughness: 0.36, metalness: 0.72 })),
+  lip: () =>
+    mat("lip", () => std(0xffffff, { roughness: 0.25, emissive: 0xffffff, emissiveIntensity: 0.35 })),
   roller: () => mat("roller", () => std(0xffffff, { map: rollerTex, roughness: 0.9 })),
-  feeder: () => mat("feeder", () => std(0x56c271, { roughness: 0.6 })),
-  shoe: () => mat("shoe", () => std(0x2b2f36, { roughness: 0.35, metalness: 0.2, transparent: true, opacity: 0.88 })),
-  bin: () => mat("bin", () => std(0x5a3b22, { roughness: 0.6, transparent: true, opacity: 0.9 })),
+  feeder: () => mat("feeder", () => std(0x263344, { roughness: 0.6 })),
+  shoe: () => mat("shoe", () => std(0x2b2f36, { roughness: 0.35, metalness: 0.2 })),
+  bin: () => mat("bin", () => std(0x27323c, { roughness: 0.31, metalness: 0.55 })),
 };
 
 function styleFor(name) {
@@ -246,16 +363,21 @@ function styleFor(name) {
 function geomMesh(gm) {
   let geo;
   const [a, b, c] = gm.size;
-  if (gm.type === "box") geo = new THREE.BoxGeometry(2 * a, 2 * b, 2 * c);
+  if (gm.type === "box")
+    geo = new RoundedBoxGeometry(2 * a, 2 * b, 2 * c, 2, Math.min(0.0015, Math.min(a, b, c) * 0.45));
   else if (gm.type === "cylinder") {
     geo = new THREE.CylinderGeometry(a, a, 2 * b, 40, 1);
     geo.rotateX(Math.PI / 2); // three cylinders run along y, MuJoCo's along z
   } else return null;
   const m = styleFor(gm.name);
   if (!m) return null;
-  if (gm.name === "lip") geo.scale(1, 1, 6); // 0.2 mm edge drawn 1.2 mm thick so it is visible
   const mesh = new THREE.Mesh(geo, m);
   mesh.position.set(...gm.pos);
+  // Lap the finger skins over the bent tips, leaving contact geometry unchanged.
+  if (gm.name === "finger_up_g" || gm.name === "finger_lo") {
+    mesh.scale.y = 0.009 / b;
+    mesh.position.y = -0.009;
+  }
   mesh.quaternion.set(gm.quat[1], gm.quat[2], gm.quat[3], gm.quat[0]);
   mesh.castShadow = true;
   mesh.receiveShadow = true;
@@ -264,7 +386,7 @@ function geomMesh(gm) {
 }
 
 const bodies = {};
-const geomByName = {};
+
 META.tracked.forEach((n) => {
   const g = new THREE.Group();
   g.name = n;
@@ -273,26 +395,81 @@ META.tracked.forEach((n) => {
 });
 bodies.world = world;
 
-const SKIP = new Set(["felt", "quill"]);
+const SKIP = new Set(["felt", "quill", "motor", "feed_motor", "rod", "rail"]);
 DATA.geoms.forEach((gm) => {
   if (SKIP.has(gm.name)) return;
   if (/^c\d\d_g$/.test(gm.name)) return; // cards get textured meshes below
   const mesh = geomMesh(gm);
   if (!mesh) return;
   (bodies[gm.body] || world).add(mesh);
-  geomByName[gm.name] = mesh;
 });
 
+// A single indexed blank shared by the deck. Separate the two printed
+// surfaces from the cut edge so the radius does not distort the artwork.
+let blank;
+function cardBlank(a, b, c) {
+  if (blank) return blank;
+  const r = 0.003,
+    points = [];
+  for (let corner = 0; corner < 4; corner++) {
+    const x = (corner === 0 || corner === 3 ? 1 : -1) * (a - r);
+    const y = (corner < 2 ? 1 : -1) * (b - r);
+    for (let i = 0; i <= 7; i++) {
+      const angle = (Math.PI / 2) * (corner + i / 7);
+      points.push([x + r * Math.cos(angle), y + r * Math.sin(angle)]);
+    }
+  }
+  const n = points.length,
+    pos = [],
+    uv = [],
+    idx = [];
+  blank = new THREE.BufferGeometry();
+  for (const z of [c, -c]) {
+    const base = pos.length / 3,
+      start = idx.length;
+    pos.push(0, 0, z);
+    uv.push(0.5, 0.5);
+    points.forEach(([x, y], i) => {
+      pos.push(x, y, z);
+      uv.push(0.5 + (z > 0 ? x : -x) / (2 * a), 0.5 + y / (2 * b));
+      const j = base + 1 + i,
+        k = base + 1 + ((i + 1) % n);
+      if (z > 0) idx.push(base, j, k);
+      else idx.push(base, k, j);
+    });
+    blank.addGroup(start, n * 3, z > 0 ? 0 : 1);
+  }
+  const start = idx.length,
+    edge = pos.length / 3;
+  points.forEach(([x, y], i) => {
+    pos.push(x, y, c, x, y, -c);
+    uv.push(0, 1, 0, 0);
+    const j = edge + i * 2,
+      k = edge + ((i + 1) % n) * 2;
+    idx.push(j, j + 1, k, k, j + 1, k + 1);
+  });
+  blank.addGroup(start, 6 * n, 2);
+  blank.setIndex(idx);
+  blank.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  blank.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+  blank.computeVertexNormals();
+  return blank;
+}
+
 // cards: +z face of the box is the printed face
-DATA.geoms.filter((g) => /^c\d\d_g$/.test(g.name)).forEach((gm) => {
-  const [a, b, c] = gm.size;
-  const body = gm.body;
-  const faceMat = new THREE.MeshStandardMaterial({ map: cardFace(CARD_LABEL[body] || "2♥"), roughness: 0.45 });
-  const mesh = new THREE.Mesh(new THREE.BoxGeometry(2 * a, 2 * b, Math.max(2 * c, 0.0004)),
-    [cardEdge, cardEdge, cardEdge, cardEdge, faceMat, backMat]);
-  mesh.castShadow = mesh.receiveShadow = true;
-  bodies[body].add(mesh);
-});
+DATA.geoms
+  .filter((g) => /^c\d\d_g$/.test(g.name))
+  .forEach((gm) => {
+    const [a, b, c] = gm.size;
+    const body = gm.body;
+    const faceMat = new THREE.MeshStandardMaterial({
+      map: cardFace(CARD_LABEL[body] || "2♥"),
+      roughness: 0.45,
+    });
+    const mesh = new THREE.Mesh(cardBlank(a, b, c), [faceMat, backMat, cardEdge]);
+    mesh.castShadow = mesh.receiveShadow = true;
+    bodies[body].add(mesh);
+  });
 
 // the two shoe cassettes' static stacks: card edges with a face on top, carried by the shuttle
 {
@@ -303,7 +480,10 @@ DATA.geoms.filter((g) => /^c\d\d_g$/.test(g.name)).forEach((gm) => {
     }
   });
   const em = new THREE.MeshStandardMaterial({ map: edges, roughness: 0.7 });
-  [["cassA_stack", "J♦"], ["cassB_stack", "A♠"]].forEach(([name, face]) => {
+  [
+    ["cassA_stack", "J♦"],
+    ["cassB_stack", "A♠"],
+  ].forEach(([name, face]) => {
     const st = DATA.geoms.find((g) => g.name === name);
     const [a, b, c] = st.size;
     const top = new THREE.MeshStandardMaterial({ map: cardFace(face), roughness: 0.45 });
@@ -319,7 +499,10 @@ let padGlow;
 {
   const pad = DATA.geoms.find((g) => g.name === "pad_g");
   const [a, b, c] = pad.size;
-  const rim = new THREE.Mesh(new THREE.BoxGeometry(2 * a + 0.002, 2 * b + 0.002, 0.0015), std(0xff7a1a, { roughness: 0.7 }));
+  const rim = new THREE.Mesh(
+    new THREE.BoxGeometry(2 * a + 0.002, 2 * b + 0.002, 0.0015),
+    std(0xff7a1a, { roughness: 0.7 }),
+  );
   rim.position.set(pad.pos[0], pad.pos[1], pad.pos[2] - c + 0.00075);
   rim.castShadow = true;
   bodies.pad.add(rim);
@@ -329,12 +512,6 @@ let padGlow;
   );
   padGlow.position.set(pad.pos[0], pad.pos[1], pad.pos[2] + c + 0.004);
   bodies.pad.add(padGlow);
-  // vacuum hose from the manifold to the coil (visual)
-  const hoseMat = std(0x2f6fd6, { roughness: 0.5, transparent: true, opacity: 0.9 });
-  const curve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(0.05, -0.04, 0.016), new THREE.Vector3(0.03, -0.035, 0.04), new THREE.Vector3(0.0, -0.016, 0.03),
-  ]);
-  bodies.tool.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 24, 0.0025, 8), hoseMat));
 }
 // clamp glow on the fingers while they hold a card
 const clampGlow = new THREE.Mesh(
@@ -345,60 +522,8 @@ clampGlow.position.set(0, -0.009, 0);
 bodies.rotor.add(clampGlow);
 
 // ------------------------------------------------------------------ SCARA arm (visual): base behind the dealer
-const arm = new THREE.Group();
-world.add(arm);
-const ARM = { base: [0, -0.06], l1: 0.425, l2: 0.425, top: 0.46 };
-{
-  const m = std(0xe8e9ec, { roughness: 0.4, metalness: 0.15, transparent: true, opacity: 0.28, depthWrite: false });
-  const col = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, ARM.top, 40), m);
-  col.rotation.x = Math.PI / 2;
-  col.position.set(ARM.base[0], ARM.base[1], ARM.top / 2 - 0.03);
-  col.castShadow = false;
-  arm.add(col);
-  const link = () => {
-    const g = new THREE.Group();
-    const bar = new THREE.Mesh(new THREE.BoxGeometry(1, 0.09, 0.06), m);
-    bar.position.x = 0.5;
-    bar.castShadow = false;
-    g.add(bar);
-    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.07, 32), m);
-    cap.rotation.x = Math.PI / 2;
-    g.add(cap);
-    return g;
-  };
-  arm.userData.l1 = link();
-  arm.userData.l2 = link();
-  arm.add(arm.userData.l1, arm.userData.l2);
-  arm.userData.quill = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 1, 20), std(0xc9ccd2, { metalness: 0.9, roughness: 0.2, transparent: true, opacity: 0.5 }));
-  arm.userData.quill.rotation.x = Math.PI / 2;
-  arm.userData.quill.castShadow = true;
-  arm.add(arm.userData.quill);
-}
-function updateArm(tool) {
-  const [bx, by] = ARM.base;
-  const dx = tool.x - bx;
-  const dy = tool.y - by;
-  const d = Math.min(Math.hypot(dx, dy), ARM.l1 + ARM.l2 - 1e-4);
-  const a = Math.atan2(dy, dx);
-  const k = Math.acos((ARM.l1 * ARM.l1 + d * d - ARM.l2 * ARM.l2) / (2 * ARM.l1 * d));
-  const th1 = a - k; // elbow on the right-hand side (outboard)
-  const ex = bx + ARM.l1 * Math.cos(th1);
-  const ey = by + ARM.l1 * Math.sin(th1);
-  const th2 = Math.atan2(tool.y - ey, tool.x - ex);
-  const z = ARM.top - 0.03;
-  const { l1, l2, quill } = arm.userData;
-  l1.position.set(bx, by, z);
-  l1.rotation.set(0, 0, th1);
-  l1.scale.set(ARM.l1, 1, 1);
-  l1.children[1].scale.set(1 / ARM.l1, 1, 1);
-  l2.position.set(ex, ey, z - 0.065);
-  l2.rotation.set(0, 0, th2);
-  l2.scale.set(ARM.l2, 1, 1);
-  l2.children[1].scale.set(1 / ARM.l2, 1, 1);
-  const len = Math.max(0.01, z - 0.065 - tool.z);
-  quill.position.set(tool.x, tool.y, tool.z + len / 2);
-  quill.scale.set(1, len, 1);
-}
+const { root: arm, update: updateArm } = scara(world);
+const updateHardware = assembly(bodies, META.section);
 
 // ------------------------------------------------------------------ labels
 const labels = [];
@@ -420,9 +545,9 @@ label(bodies.rotor, "Çevirme servosu 180°", [0, 0.02, 0.012], "", "servo_f");
 label(bodies.finger_up, "Yaylı parmak 2 N", [0, -0.02, 0.008], "accent", "finger");
 label(bodies.scoop, "Faraş", [-0.06, 0.09, 0.0], "", "scoop");
 label(bodies.scoop, "PTFE bıçak", [-0.125, -0.06, -0.04], "accent", "lip");
-label(bodies.roller, "Köpük giriş silindiri", [0, 0.085, 0.012], "", "roller");
-label(bodies.guide, "Bastırma silindiri", [0, -0.07, 0.01], "", "guide");
-label(bodies.feeder, "Alt besleme silindiri", [0, 0.06, -0.01], "", "feeder");
+label(bodies.scoop, "Köpük giriş silindiri", [-0.11, 0.085, 0.003], "", "roller");
+label(bodies.scoop, "Bastırma silindiri", [-0.077, -0.07, 0.012], "", "guide");
+label(bodies.scoop, "Alt besleme silindiri", [-0.054, 0.06, -0.02], "", "feeder");
 label(bodies.presser, "Baskı plakası", [0, -0.06, 0.01], "", "presser");
 label(bodies.scoop, "Oturak + arka duvar", [-0.02, 0.06, -0.01], "", "seat");
 label(bodies.carriage, "Kaset A", [0, -0.07, 0.05], "", "shoe");
@@ -440,7 +565,7 @@ const STEP_LABELS = [
   ["lip", "roller", "presser", "hole", "up"], // 5 middle pass
   ["scoop", "seat"], // 6 to the arc
   ["lip", "roller", "guide", "feeder", "presser"], // 7 sweep
-  ["bin", "roller", "feeder"], // 8 dump
+  ["bin", "roller", "presser"], // 8 dump
   ["shoe"], // 9 shoe change
 ];
 function updateLabels(k) {
@@ -456,7 +581,7 @@ const fps = META.fps;
 const q0 = new THREE.Quaternion();
 const q1 = new THREE.Quaternion();
 function frameAt(t) {
-  const x = Math.min(Math.max(t * fps - 1, 0), FRAMES.length - 1.0001);
+  const x = Math.min(Math.max(t * fps - 1, 0), FRAMES.length - 1);
   const i = Math.floor(x);
   return [FRAMES[i], FRAMES[Math.min(i + 1, FRAMES.length - 1)], x - i];
 }
@@ -467,16 +592,17 @@ function applyTime(t) {
     const b = fb.b[k];
     const g = bodies[META.tracked[k]];
     g.position.set(a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u);
-    q0.set(a[4], a[5], a[6], a[3]);
-    q1.set(b[4], b[5], b[6], b[3]);
+    q0.set(a[4], a[5], a[6], a[3]).normalize();
+    q1.set(b[4], b[5], b[6], b[3]).normalize();
     g.quaternion.slerpQuaternions(q0, q1, u);
   }
   const c = u < 0.5 ? fa.c : fb.c;
   const tool = bodies.tool.position;
   updateArm(tool);
+  updateHardware();
   const on = c.vacuum > 0.5;
-  padGlow.material.opacity = on ? 0.55 + 0.25 * Math.sin(performance.now() / 120) : 0;
-  clampGlow.material.opacity = c.clamp > 0.5 ? 0.6 : 0;
+  padGlow.material.opacity = on ? 0.17 : 0;
+  clampGlow.material.opacity = c.clamp > 0.5 ? 0.13 : 0;
   vacTag.visible = on;
   instruments(c, t);
   return c;
@@ -484,11 +610,18 @@ function applyTime(t) {
 
 // ------------------------------------------------------------------ UI
 const $ = (id) => document.getElementById(id);
+function report(open) {
+  $("results").hidden = !open;
+  $("report").setAttribute("aria-expanded", String(open));
+}
+$("report").onclick = () => report($("results").hidden);
+$("close").onclick = () => report(false);
 const stepsEl = $("steps");
 const steps = CAPS.map((c, i) => {
   const li = document.createElement("li");
-  li.innerHTML = `<b>${c.title}</b>`;
+  li.innerHTML = `<b>${c.title.split(" · ").pop()}</b>`;
   li.onclick = () => {
+    camMode = "steps";
     seek(c.t0 + 0.01);
     playing = true;
     autoCam = true;
@@ -530,7 +663,7 @@ function captionAt(t) {
     steps.forEach((li, i) => li.classList.toggle("active", i === k));
     $("cap-title").textContent = CAPS[k].title;
     $("cap-text").textContent = CAPS[k].text;
-    steps[k].scrollIntoView({ block: "nearest" });
+    steps[k].scrollIntoView({ block: "nearest", inline: "nearest" });
     updateLabels(k);
   }
   return k;
@@ -540,11 +673,14 @@ let t = Number(params.get("t") || 0);
 let playing = !params.has("t");
 let speed = Number(params.get("speed") || 0.25); // real time is too fast to follow: 0.25x by default
 let autoCam = params.get("cam") !== "free";
-let showLabels = params.get("labels") !== "0";
+let showLabels = params.get("labels") === "1";
 
 function syncButtons() {
   $("play").textContent = playing ? "❚❚" : "▶";
-  $("auto").classList.toggle("on", autoCam);
+  $("auto").classList.toggle("on", autoCam && camMode === "steps");
+  document
+    .querySelectorAll("[data-view]")
+    .forEach((b) => b.classList.toggle("on", autoCam && camMode === "tool" && b.dataset.view === "arac"));
   $("lab").classList.toggle("on", showLabels);
   labelRenderer.domElement.classList.toggle("hide", !showLabels);
 }
@@ -564,7 +700,8 @@ scrub.oninput = () => {
   syncButtons();
 };
 $("auto").onclick = () => {
-  autoCam = !autoCam;
+  autoCam = camMode === "tool" || !autoCam;
+  camMode = "steps";
   snapCam = true;
   syncButtons();
 };
@@ -581,15 +718,16 @@ document.querySelectorAll("[data-view]").forEach((b) => {
     autoCam = false;
     syncButtons();
     viewPreset(b.dataset.view);
+    b.classList.add("on");
   };
 });
 controls.addEventListener("start", () => {
-  if (autoCam) {
-    autoCam = false;
-    syncButtons();
-  }
+  flying = false;
+  autoCam = false;
+  syncButtons();
 });
 addEventListener("keydown", (e) => {
+  if (e.code === "Escape") report(false);
   if (e.code === "Space") {
     e.preventDefault();
     $("play").click();
@@ -610,15 +748,25 @@ addEventListener("keydown", (e) => {
   const passed = DATA.checks.filter((c) => c.ok).length;
   $("check-sum").textContent = `${passed}/${DATA.checks.length} geçti`;
   $("check-sum").className = passed === DATA.checks.length ? "ok" : "bad";
-  $("meta").textContent = `MuJoCo ${META.mujoco || ""} · Δt ${(META.timestep * 1000).toFixed(2)} ms · kayıt gerçek zamanlı, ${META.fps} kare/s`;
+  $("meta").textContent =
+    `MuJoCo ${META.mujoco || ""} · Δt ${(META.timestep * 1000).toFixed(2)} ms · kayıt gerçek zamanlı, ${META.fps} kare/s`;
 }
 
 // ------------------------------------------------------------------ camera
 // views in physics coordinates: [camera position, look-at]
 const VIEWS = {
-  genel: [[0.15, -0.75, 0.75], [0.12, 0.38, 0.0]],
-  ust: [[0.08, 0.35, 1.55], [0.08, 0.36, 0.0]],
-  oyuncu: [[0.0, 1.35, 0.55], [0.05, 0.35, 0.03]],
+  genel: [
+    [1.14, 1.88, 1.3],
+    [0, 0.32, 0.17],
+  ],
+  ust: [
+    [0, 0.35, 2.0],
+    [0, 0.36, 0.0],
+  ],
+  oyuncu: [
+    [0.0, 1.35, 0.55],
+    [0.05, 0.35, 0.03],
+  ],
 };
 function viewPreset(name) {
   if (name === "arac") {
@@ -630,30 +778,41 @@ function viewPreset(name) {
   const [p, l] = VIEWS[name];
   camGoal.pos.copy(P(...p));
   camGoal.look.copy(P(...l));
+  camGoal.pos
+    .sub(camGoal.look)
+    .multiplyScalar(Math.max(1, 1.35 / camera.aspect))
+    .add(camGoal.look);
   snapCam = false;
   flying = true;
 }
 // per-step automatic shots: offset from a target (physics); "tool" follows the end effector
 const SHOTS = [
-  { at: [0.05, 0.40, 0.03], off: [0.30, -0.62, 0.45] }, // 1 deal: shoe and spots
-  { follow: "rotor", off: [0.16, 0.10, 0.05], look: [0, -0.03, 0] }, // 2 hole card flipped by the fingers
-  { follow: "rotor", off: [0.14, -0.16, 0.06], look: [0, -0.03, 0] }, // 3 reveal
-  { follow: "tool", off: [0.24, -0.30, 0.03], look: [-0.10, 0, -0.03] }, // 4 scoop deploy
-  { follow: "lip", ahead: 0.24, side: 0.14, up: 0.08 }, // 5 middle pass
-  { at: [-0.2, 0.35, 0.03], off: [0.10, -0.55, 0.30] }, // 6 to the arc start
-  { follow: "lip", ahead: 0.26, side: 0.13, up: 0.08 }, // 7 sweep, looking into the mouth
-  { at: [0.45, -0.05, 0.10], off: [0.30, -0.30, 0.18] }, // 8 dump
-  { at: [0.05, 0.25, 0.05], off: [0.25, -0.30, 0.20] }, // 9 shoe change
+  { at: [0, 0.37, 0.11], off: [0.3, 1.2, 0.95] },
+  { follow: "rotor", off: [0.176, 0.115, 0.049], look: [0, -0.035, 0.004] },
+  { follow: "rotor", off: [0.177, -0.138, 0.054], look: [0, -0.035, 0.003] },
+  { follow: "tool", off: [-0.24, -0.41, 0.17], look: [-0.11, 0, -0.015] },
+  { follow: "lip", ahead: 0.26, side: 0.24, up: 0.135 },
+  { follow: "scoop", off: [-0.23, 0.57, 0.31] },
+  { follow: "lip", ahead: 0.26, side: 0.19, up: 0.14 },
+  { at: [0.45, -0.05, 0.145], off: [0.405, -0.389, 0.207] },
+  { at: [0, 0.25, 0.07], off: [0.33, -0.36, 0.213] },
 ];
 let camMode = "steps";
 const LIP = META.section.floor[0].map((v) => v / 1000); // lip in the scoop frame (x, z)
 let snapCam = true;
 let flying = false;
 const camGoal = { pos: new THREE.Vector3(), look: new THREE.Vector3() };
-const tmp = new THREE.Vector3();
 
 function shotGoal(k) {
-  const s = camMode === "tool" ? { follow: "tool", off: [0.22, -0.32, 0.2] } : SHOTS[Math.min(k, SHOTS.length - 1)];
+  if (camMode === "tool") {
+    // Stay on the player side of the mast. Frame the entire rotating assembly.
+    const { x, y, z } = bodies.tool.position;
+    const center = new THREE.Vector3(-0.06, 0, -0.01).applyQuaternion(bodies.tool.quaternion);
+    camGoal.look.copy(P(x + center.x, y + center.y, z + center.z));
+    camGoal.pos.copy(camGoal.look).add(P(0.3, 0.56, 0.27));
+    return;
+  }
+  const s = SHOTS[Math.min(k, SHOTS.length - 1)];
   let at;
   if (s.follow === "lip") {
     // camera ahead of the scoop mouth, a little to the side, near lip height
@@ -665,7 +824,7 @@ function shotGoal(k) {
     const side = new THREE.Vector3(-mouth.y, mouth.x, 0);
     const cam = lip.clone().addScaledVector(mouth, s.ahead).addScaledVector(side, s.side);
     cam.z = lip.z + s.up;
-    camGoal.look.copy(P(lip.x, lip.y, lip.z + 0.01));
+    camGoal.look.copy(P(lip.x - mouth.x * 0.043, lip.y - mouth.y * 0.043, lip.z + 0.029));
     camGoal.pos.copy(P(cam.x, cam.y, cam.z));
     return;
   }
@@ -680,7 +839,38 @@ function shotGoal(k) {
 function updateCamera(k, dt) {
   if (autoCam) {
     shotGoal(k);
-    flying = true;
+    // Compose from the recorded pose, independent of frame rate, speed and seek history.
+    if (camMode === "steps" && k === 0) {
+      const w = THREE.MathUtils.smoothstep(t, 0.35, 1.45);
+      camGoal.look.lerp(P(0, 0.35, 0.2), 1 - w);
+      camGoal.pos.lerp(P(0.96, 1.64, 1.08), 1 - w);
+    }
+    if (camMode === "steps" && k === 7) {
+      // Pan up from the run-out to the bin without losing the low scoop.
+      const tip = META.marks.dump_tilt;
+      const w = 1 - THREE.MathUtils.smoothstep(t, tip - 0.47, tip);
+      camGoal.look.add(P(0.14 * w, -0.12 * w, -0.055 * w));
+      camGoal.pos.add(P(0.24 * w, -0.22 * w, -0.005 * w));
+    }
+    const wide = k === 0 && camMode === "steps";
+    if (wide && t >= 1.55 && t < 3.12) {
+      // Keep the vacuum pad and release point in view during the first round.
+      const { x, y, z } = bodies.pad.position;
+      camGoal.look.copy(P(x, y, z + 0.035));
+      camGoal.pos.copy(P(x + 0.28, y + 0.45, z + 0.175));
+    } else if (wide && t >= 4.75 && t < 6.35) {
+      camGoal.look.copy(P(-0.24, 0.39, 0.065));
+      camGoal.pos.copy(P(-0.55, 1.22, 0.81));
+    } else if (wide && t >= 6.35) {
+      camGoal.look.copy(P(0.2, 0.39, 0.06));
+      camGoal.pos.copy(P(0.54, 1.22, 0.86));
+    }
+    const fit = Math.max(1, (wide ? 1.52 : 1.02) / camera.aspect);
+    camera.position.copy(camGoal.pos).sub(camGoal.look).multiplyScalar(fit).add(camGoal.look);
+    controls.target.copy(camGoal.look);
+    flying = false;
+    snapCam = false;
+    return;
   }
   if (!flying) return;
   const a = snapCam ? 1 : 1 - Math.exp(-dt * 2.2);
@@ -728,4 +918,9 @@ applyTime(t);
 captionAt(t);
 updateCamera(activeStep, 1);
 requestAnimationFrame(loop);
-window.__viewer = { seek, get t() { return t; } };
+window.__viewer = {
+  seek,
+  get t() {
+    return t;
+  },
+};

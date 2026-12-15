@@ -58,13 +58,13 @@ End effector, simulated in MuJoCo (every card, the felt, pad, fingers, scoop and
 
 - **One vacuum pad** (50×64 mm, voice-coil Z, 50 mm stroke) deals card by card from a two-cassette shoe.
 - **Flip unit** for the hole card: a 12 mm linear feed carries a servo with two fingers, the upper one spring-loaded (2 N) against the lower. The fingers clamp the card's edge, the vacuum switches off and the pad retracts, the servo turns 180°, the pad comes down and grips again, the fingers let go. It runs during the flight to the spot (232 ms).
-- **Scoop**: PTFE lip in the felt nap, 17.7° ramp that flattens into a seat holding 75 % of the card (25 % overhangs the ramp), funnel 150 → 94 mm, foam intake roller, sprung hold-down roller, bottom feed roller, sprung pressure plate on the stack.
+- **Scoop**: PTFE lip in the felt nap, 17.7° ramp that flattens into a seat holding 75 % of the card (25 % overhangs the ramp), funnel 150 → 94 mm, foam intake roller, sprung hold-down roller, bottom feed roller, spring-loaded pressure plate on the stack. A 2 N lift starts releasing the plate 140 ms after tipping begins.
 
 ```
 uv venv .venv && uv pip install --python .venv/bin/python mujoco numpy
 .venv/bin/python -m physics.run_scenario            # 13 physical checks, writes gripper3d/data/scenario.json
-cd gripper3d && npm install && npm run build        # -> gripper3d/dist/gripper.html (self-contained, file://)
-.venv/bin/python -m unittest tests.test_physics     # full scenario at design speed
+(cd gripper3d && npm ci && npm test && npm run build)        # -> gripper3d/dist/gripper.html (self-contained, file://)
+.venv/bin/python -m unittest discover -s tests      # includes the scenario at design speed
 ```
 
 Pipeline (real time, simulated): deal 16 cards incl. hole card flipped in flight → reveal → clean up (dealer cards in the middle, S1→S7 arc at 1.2 m/s + 0.30 m run-out) → dump into the bin → shoe change by shuttle.
@@ -76,8 +76,17 @@ Pipeline (real time, simulated): deal 16 cards incl. hole card flipped in flight
 | Cleanup incl. dump, 16 cards in the bin | 4.91 s | < 5 s |
 | Shoe change | 1.04 s | < 30 s |
 
+### Viewer and validation
+
+Open `gripper3d/dist/gripper.html` in a WebGL2 browser. The nine chapters follow the recording at 0.25× by default. Choose **Takip** for the tool camera, **Otomatik** for directed shots, or drag to orbit. **Fizik raporu** opens the check details. For a paused inspection, append `?t=9.02` (flip), `?t=12.35` (intake) or `?t=14.71` (dump).
+
+The playback uses measured body poses for the tool, gripper, scoop, rollers, pressure plate, carriage and cards. Two 425 mm links follow the tool via inverse kinematics. Bearings follow the roller slides independently of shaft rotation. The arm housings, cables, fasteners, spring coils and guide hardware are visual details. The arm and these details are outside the contact simulation.
+
+- MuJoCo 4.1.0 at 0.25 ms passes all 13 checks in this round. A 1 ms card contact time constant resolves the layers under pressure. The test verifies both dealer singles followed by seven player pairs, with each successive group below all prior groups at the pre-dump snapshot (8/8). All card corners must fit inside the bin at the dump deadline and again at the end of the shuttle move, allowing 0.05 mm of contact compliance.
+- `npm test` in `gripper3d` runs the renderer's assembly transforms for every recorded frame. It checks arm reach and stroke, elbow and wrist alignment, flange, ram, scoop hinge, flipper and all three bearing axes. The maximum measured offset in 1,722 frames was 0.0131 mm against a 0.05 mm tolerance.
+
 ### Limits
 
-- **Bottom feed is not shown for a thin stack.** From the third spot group on, each new group goes under the stack; the first groups (dealer cards, S1, S2) mix. Cause in the model: a rigid card coming off the 17.7° ramp pries a 1–4 card stack up by ~7 mm before it can lie flat; a real card bends. The check is reported as FAIL and excluded from the test by name (`KNOWN_LIMITS`).
-- The arm needs 4 m/s and 45 m/s² for the deal (SCARA class, not checked against a datasheet); the cam that opens the fingers is a push-only actuator; cassette stacks are static; no card bending, no air drag; friction values are assumed.
-- The last 0.12 s of the approach to the bin overlaps with tipping; the cleanup margin to 5 s is 0.09 s.
+- These are simulated results for a single scripted round. Rigid card boxes, assumed friction and compliant contact still allow transient overlap. A probe measured 0.448 mm of card-to-card overlap during settling after discharge. The stacking check concerns group order before discharge. No bending, air drag or real hardware tolerances are modeled.
+- The nominal deal profile uses 4 m/s and 45 m/s². With vertical blends the sampled 3D tool command peaks at 4.05 m/s and 149.44 m/s². Actuator feasibility, torques, arm collisions and thermal limits have not been verified. The finger cam is a push-only actuator and remaining cards inside each cassette are static.
+- Tipping overlaps the last 0.12 s of the approach. Cleanup margin is only 0.09 s.

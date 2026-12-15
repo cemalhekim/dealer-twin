@@ -27,7 +27,7 @@ from .scene import (BIN, CARD, E_CARRY, E_GRIP, FLIP_FEED, HOLE_CARD, N_CARDS, N
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "gripper3d" / "data" / "scenario.json"
 
-# arm limits (SCARA class) and process speeds
+# nominal arm settings (SCARA class) and process speeds
 DEAL_V, DEAL_A = 4.0, 45.0          # m/s, m/s^2 while dealing (vacuum holds the card)
 CARRY_A = 10.0                      # m/s^2 speeding up with cards in the scoop (they are pushed to the back wall)
 BRAKE_A = 6.0                       # m/s^2 braking: scoop tilted back 26 deg, gravity + friction hold ~5.6 m/s^2
@@ -271,13 +271,13 @@ def build_scenario():
             S.go((sx, sy + 0.07, 0.150, 0.0), dur=0.11)
             S.go((x, y, place_plate + 0.03, yaw), dur=FLIP_T - 0.11)
             marks["flips"].append((t_f, S.t))
-        S.go((x, y, place_plate, yaw), z="late")
+        S.go((x, y, place_plate, yaw), z="late" if up else "linear")
         place(S, marks)
         if k + 1 < len(plan):
             S.go((sx, sy, pick_at(k + 1), 0.0), z="early")
     rel = marks["release"]
     S.caption(marks["deal_start"], rel[14] + 0.02, "1 · Dağıtım",
-              "Tek vakum pedi kasetten en üstteki kartı alır ve sırayla S1…S7 ile krupiyenin açık kartına bırakır. Kart başına çevrim (bırakmadan bırakmaya) 650 ms altında; kol 4 m/s ve 45 m/s² ile hareket eder.", 1)
+              "Tek vakum pedi kasetten en üstteki kartı alır ve sırayla S1…S7 ile krupiyenin açık kartına bırakır. Her kartın dağıtım süresi 650 ms’nin altında kalır.", 1)
     S.caption(rel[14] + 0.02, S.t, "2 · Hole card ters konur",
               "Kart taşınırken parmaklar kısa kenarı kavrar, vakum bırakır, ped 36 mm yukarı çekilir. Servo 180° döner, ped kartı arka yüzünden yeniden tutar, parmaklar geri çekilir: kart yüzü aşağı bırakılır.", 2)
 
@@ -314,7 +314,7 @@ def build_cleanup(S, marks):
     S.set("feeder", 200.0, 0.1)
     S.go((start[0], start[1], start[2] + 0.02, 0.0), dur=0.25)
     S.go(start, dur=0.08)
-    S.caption(t_c0, S.t, "4 · Faraş açılır", "Temizlik başlar: faraş 50°'den 0°'a iner, bıçak keçe tüyüne girer, iki silindir içeri döner.", 4)
+    S.caption(t_c0, S.t, "4 · Faraş açılır", "Temizlik başlar: faraş 50°'den 0°'a iner, bıçak keçe tüyüne girer, üç silindir içeri döner.", 4)
 
     # middle pass through the dealer's cards; the scoop tilts back before the braking
     t1 = S.t
@@ -347,12 +347,14 @@ def build_cleanup(S, marks):
             return lip_to_tool((ARC_R * math.sin(th), ARC_R * math.cos(th)), math.pi - th)
         # past th1 = 90 deg the tangent is -y; the lip rises 3 mm off the felt, nothing left to pick up
         e = d - arc
-        return lip_to_tool((ARC_R, -e), math.pi - th1, z_lip=-NAP + 0.003 * min(1.0, e / 0.05))
+        # Ease the wrist out of the arc without a velocity step at the offset tool.
+        yaw = math.pi - th1 - e / ARC_R * (1 - e / RUN_OUT) ** 2
+        return lip_to_tool((ARC_R, -e), yaw, z_lip=-NAP + 0.003 * smooth(e / 0.10))
 
     S.path(sweep_pose, T, timing)
     S.set("scoop", TILT, 0.10, at=S.t)
     marks["arc"] = (t3, S.t)
-    S.caption(t3, S.t, "7 · Süpürme S1→S7", f"{arc:.2f} m'lik yay + {RUN_OUT:.2f} m düz çıkış, {SWEEP_V:.1f} m/s ile ({T:.2f} s). Son çift fren başlamadan baskı plakasının altına oturur. Bıçak her kartın altına girer; kartlar huniden geçip oturağa hizalanır, yeni gelen kart destenin altına girer (rijit kart modelinde S3–S6 için doğrulandı; ince destede ilk gruplar karışıyor).", 7)
+    S.caption(t3, S.t, "7 · Süpürme S1→S7", f"{arc:.2f} m'lik yay + {RUN_OUT:.2f} m düz çıkış, {SWEEP_V:.1f} m/s ile ({T:.2f} s). Son çift fren başlamadan baskı plakasının altına oturur. Bıçak her kartın altına girer; kartlar huniden geçip oturağa hizalanır, yeni gelen kart destenin altına girer.", 7)
 
     # dump: stop over the bin with the mouth pointing -y, then tip
     t4 = S.t
@@ -364,17 +366,19 @@ def build_cleanup(S, marks):
     t_tip = S.t - DUMP_LEAD                         # tipping starts while the scoop is still braking over the bin
     marks["dump_tilt"] = t_tip
     S.set("scoop", phi_d, 0.18, at=t_tip)
+    S.set("press_lift", 0.012, 0.05, at=t_tip + 0.14)
     S.set("roller", 60.0, 0.05, at=t_tip + 0.06)
     S.set("guide", 150.0, 0.05, at=t_tip + 0.06)
     S.set("feeder", -200.0, 0.05, at=t_tip + 0.06)
     S.wait(0.50 - DUMP_LEAD)                        # the bottom card leaves last (it rides on the feed roller)
     marks["dump"] = S.t
-    S.caption(t4, S.t, "8 · Boşaltma", "Aparat atık kutusunun üstünde durur, faraş ağız aşağı döner ve iki silindir ters çalışır: deste tek parça halinde kutuya kayar.", 8)
+    S.caption(t4, S.t, "8 · Boşaltma", "Faraş kutuya yaklaşırken öne yatar. Üç silindir ters döner. Eğilme başladıktan 140 ms sonra baskı plakası kalkar ve kartlar kutuya kayar.", 8)
 
     # fold, then the shoe change
     t5 = S.t
     S.set("roller", 0.0, 0.1)
     S.set("guide", 0.0, 0.1)
+    S.set("press_lift", 0.0, 0.1)
     S.set("feeder", 0.0, 0.1)
     S.set("scoop", 0.87, 0.3)
     S.go((0.25, 0.45, 0.20, 0.0), vmax=2.0, amax=CARRY_A)
@@ -385,7 +389,7 @@ def build_cleanup(S, marks):
     sx, sy = SHOE["pos"]
     S.go((sx, sy, 0.16, 0.0), dur=0.5)
     S.wait(0.3)
-    S.caption(t5, S.t, "9 · Deste değişimi", "Boş kaset A dışarı, karıştırıcının doldurduğu kaset B içeri kayar (iki kasetli mekik). Aparat yeni turun ilk kartının üstüne gelir.", 9)
+    S.caption(t5, S.t, "9 · Deste değişimi", "Tur sonunda mekik 105 mm kayar ve kaset B, kaset A’nın yerini alır. Aparat yeni turun ilk kartının üstüne gelir.", 9)
     marks["end"] = S.t
 
 
@@ -418,7 +422,7 @@ def run(fps: int = 100, probe=None, t_stop=None, script=None, init_cards=None) -
         data.qpos[model.jnt_qposadr[model.joint("tool_free").id]:][:3] = script.tool_at(0.0)[:3]
     tool_mocap = model.body("tool_target").mocapid[0]
     cards = [n for n, *_ in shoe_cards()]
-    actuators = ["pad", "feed", "flip", "cam", "scoop", "roller", "guide", "feeder", "shuttle"]
+    actuators = ["pad", "feed", "flip", "cam", "scoop", "roller", "guide", "feeder", "press_lift", "shuttle"]
     act_id = {a: model.actuator(a).id for a in actuators}
     pad_geom = model.geom("pad_g").id
     roller_geom = model.geom("roller_g").id
@@ -627,7 +631,7 @@ def evaluate(r, cards) -> list[dict]:
 
     cap_vac = PAD["x"] * PAD["y"] * 0.8 * 20_000 * 0.4
     check("Vakum tutma kuvveti yeterli", r["f_vac"] < cap_vac,
-          f"gereken en fazla {r['f_vac']:.3f} N (45 m/s² dahil); 50×64 mm pedde −20 kPa, %40 emniyetle {cap_vac:.1f} N")
+          f"gereken en fazla {r['f_vac']:.3f} N; 50×64 mm pedde −20 kPa, %40 emniyetle {cap_vac:.1f} N")
     cap_clamp = 2.0 * 2 * 0.8 * 0.5
     check("Parmak sıkma kuvveti yeterli", r["f_clamp"] < cap_clamp,
           f"gereken en fazla {r['f_clamp']:.3f} N; 2 N yay × 2 yüzey × μ 0.8, %50 emniyetle {cap_clamp:.1f} N")
@@ -650,22 +654,30 @@ def evaluate(r, cards) -> list[dict]:
               f"oturakta {len(on_seat)}/16; arka duvardan en uzak kart {max(gaps) * 1000:.1f} mm; açı sapması en fazla {max(ang):.1f}°")
         # the two cards of a spot overlap on the felt and enter together (within 40 ms): they go in as one
         # group, so the check is per group: every group must end up under everything that entered before it
-        order = sorted(r["entry"], key=lambda n: r["entry"][n])
-        groups = []
-        for n in order:
-            if groups and r["entry"][n] - r["entry"][groups[-1][-1]] < 0.04:
-                groups[-1].append(n)
-            else:
-                groups.append([n])
+        # Check the two dealer singles and seven actual pairs. Missing or merged
+        # entries must never reduce the denominator and silently pass.
+        groups = [[plan[-1][0]], [plan[7][0]]] + [[plan[i][0], plan[i+8][0]] for i in range(7)]
+        entry = r["entry"]
+        ordered = all(n in entry for n in cards) and all(
+            max(entry[n] for n in a) < min(entry[n] for n in b) for a, b in zip(groups, groups[1:]))
         under = sum(1 for k in range(1, len(groups))
                     if max(loc[n][2] for n in groups[k]) < min(loc[m][2] for g in groups[:k] for m in g))
-        check("Yeni kart destenin altına girdi (alttan besleme)", under == len(groups) - 1,
-              f"{under}/{len(groups) - 1} kart grubu (spot başına 1–2 kart) mevcut destenin altına girdi")
+        check("Yeni kart destenin altına girdi (alttan besleme)", ordered and under == len(groups) - 1,
+              f"{under}/{len(groups) - 1} kart grubu (spot başına 1–2 kart) mevcut destenin altına girdi" + ("" if ordered else ", giriş sırası eksik veya hatalı"))
 
     bx, by = BIN["pos"]
     bw, bl = BIN["inner"]
-    end = r["snaps"]["dump"]
-    in_bin = [n for n in cards if abs(end[n][0][0] - bx) < bw / 2 and abs(end[n][0][1] - by) < bl / 2 and end[n][0][2] < BIN["top"]]
+    half = np.array([CARD["w"], CARD["l"], CARD["t"]]) / 2
+
+    def inside_bin(pose):
+        pos, q = pose
+        # Project the entire oriented box, allowing 50 microns of contact compliance.
+        extent = np.abs(quat_to_mat(q)) @ half
+        return (abs(pos[0] - bx) + extent[0] <= bw / 2 + 5e-5
+                and abs(pos[1] - by) + extent[1] <= bl / 2 + 5e-5
+                and pos[2] + extent[2] <= BIN["top"] and pos[2] - extent[2] >= BIN["floor"] - 5e-5)
+
+    in_bin = [n for n in cards if all(inside_bin(r["snaps"][key][n]) for key in ("dump", "shoe_end"))]
     check("Boşaltma dahil temizlik < 5 s, 16 kart kutuda", len(in_bin) == len(cards) and tm["cleanup_total"] < TARGETS["cleanup"],
           f"{tm['cleanup_total']:.2f} s, kutuda {len(in_bin)}/16")
 

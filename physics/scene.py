@@ -48,7 +48,7 @@ LIP_IN_TOOL = (HINGE[0] - SCOOP["reach"], HINGE[2] - SCOOP["drop"])
 
 SHOE = {"pos": (0.0, 0.25), "inner": (0.066, 0.092), "wall": 0.006, "top": 0.050, "stack_top": 0.051,
         "pitch": 0.105}                                # cassette B one pitch to +x; the shuttle swaps them
-BIN = {"pos": (0.45, -0.05), "inner": (0.12, 0.15), "wall": 0.005, "top": 0.080}
+BIN = {"pos": (0.45, -0.05), "inner": (0.12, 0.15), "wall": 0.005, "top": 0.080, "floor": 0.012}
 
 NAP = 0.0006       # lip runs 0.6 mm into the felt nap; the scoop does not collide with the felt
 
@@ -176,7 +176,7 @@ def build_mjcf() -> str:
 
     statics = [
         '<geom name="felt" type="plane" pos="0 0.45 0" size="1.0 0.6 0.01" rgba="0.06 0.36 0.24 1" class="felt"/>',
-        _box("bin_floor", (bx, by, 0.006), (bw / 2, bl / 2, 0.006), "0.23 0.16 0.10 1", "hard"),
+        _box("bin_floor", (bx, by, BIN["floor"] / 2), (bw / 2, bl / 2, BIN["floor"] / 2), "0.23 0.16 0.10 1", "hard"),
         _box("bin_wall_l", (bx - bw / 2 - bwall / 2, by, BIN["top"] / 2), (bwall / 2, bl / 2 + bwall, BIN["top"] / 2), "0.30 0.21 0.13 1", "hard"),
         _box("bin_wall_r", (bx + bw / 2 + bwall / 2, by, BIN["top"] / 2), (bwall / 2, bl / 2 + bwall, BIN["top"] / 2), "0.30 0.21 0.13 1", "hard"),
         _box("bin_wall_f", (bx, by + bl / 2 + bwall / 2, BIN["top"] / 2), (bw / 2, bwall / 2, BIN["top"] / 2), "0.30 0.21 0.13 1", "hard"),
@@ -267,8 +267,7 @@ def build_mjcf() -> str:
         ang = math.atan2(side * (hs - hm), xb - xa)
         walls.append(_box(f"wall_{sg}1", ((xa + xb) / 2, side * (hm + hs) / 2, (za - 0.008 + z_hi) / 2), (ln / 2 + 0.001, 0.001, (z_hi - za + 0.008) / 2), col, "scoopc", f'quat="{_f(_qz(ang))}" mass="0.005"'))
         walls.append(_box(f"wall_{sg}2", ((xb + BACK_X) / 2, side * hs, (zb - 0.008 + z_hi) / 2), ((BACK_X - xb) / 2, 0.001, (z_hi - zb + 0.008) / 2), col, "scoopc", 'mass="0.005"'))
-    # pressure plate over the seat (not over the 25 % overhang): rests on the stack with 0.25-0.4 N and rises
-    # with it, so a card fed in underneath cannot throw the stack up and reshuffle it
+    # Spring pressure during pickup. A unilateral actuator lifts the plate for discharge.
     px0 = BACK_X - CARD["w"] + 0.004               # over the whole card, overhang included
     presser = (
         f'<body name="presser" pos="{(px0 + BACK_X) / 2:.6f} 0 {SEAT_Z + 0.0006 + 0.001:.6f}">'
@@ -337,7 +336,8 @@ def build_mjcf() -> str:
     <geom solref="0.004 1" solimp="0.95 0.99 0.0005" condim="3"/>
     <default class="felt"><geom friction="{FRICTION['felt']} 0.005 0.0001" contype="4" conaffinity="1" solref="0.002 1" solimp="0.99 0.999 0.0002"/></default>
     <default class="hard"><geom friction="0.4 0.005 0.0001" contype="4" conaffinity="3" solref="0.002 1" solimp="0.99 0.999 0.0002"/></default>
-    <default class="cardc"><geom friction="{FRICTION['card']} 0.002 0.0001" condim="4" contype="1" conaffinity="7"/></default>
+    <!-- Resolve 0.30 mm layers under the presser with a 1 ms contact time constant (4 steps). -->
+    <default class="cardc"><geom friction="{FRICTION['card']} 0.002 0.0001" condim="4" solref="0.001 1" solimp="0.95 0.999 0.0001" contype="1" conaffinity="7"/></default>
     <default class="tool"><geom friction="0.3 0.005 0.0001" contype="2" conaffinity="1"/></default>
     <default class="pad"><geom friction="{FRICTION['pad']} 0.01 0.0001" contype="2" conaffinity="1"/></default>
     <default class="fingerc"><geom friction="{FRICTION['finger']} 0.01 0.0001" contype="2" conaffinity="1" solref="0.002 1" solimp="0.99 0.999 0.0002"/></default>
@@ -368,6 +368,7 @@ def build_mjcf() -> str:
     <velocity name="roller" joint="spin" kv="0.002" ctrlrange="-150 150" forcerange="-0.006 0.006"/>
     <velocity name="guide" joint="gspin" kv="0.0005" ctrlrange="-300 300" forcerange="-0.002 0.002"/>
     <velocity name="feeder" joint="feed_spin" kv="0.0005" ctrlrange="-250 250" forcerange="-0.0024 0.0024"/>
+    <position name="press_lift" joint="press" kp="1000" ctrlrange="0 0.015" forcerange="0 2"/>
     <position name="shuttle" joint="shuttle" kp="4000" kv="400" ctrlrange="-{SHOE['pitch']} 0"/>
   </actuator>
   <equality>
