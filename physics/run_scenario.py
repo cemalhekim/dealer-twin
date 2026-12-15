@@ -3,12 +3,11 @@
     .venv/bin/python -m physics.run_scenario            # checks + gripper3d/data/scenario.json
 
 Pipeline (real time, no slow-motion):
-  deal      16 cards from cassette A: S1..S7, dealer up card, S1..S7, hole card (turned
-            face down by the flipper while the arm carries it)            target < 650 ms/card
-  reveal    the hole card is picked, turned face up by the flipper and put back
+  deal      16 initial cards including the pre-oriented hole card, then hit and double
+  reveal    turn the hole card, draw on 16, settle on 19
   cleanup   scoop sweeps the dealer cards, the S1->S7 arc, dumps into the bin  target < 5 s
-  shoe      the two-cassette shuttle swaps the empty cassette for a full one  target < 30 s
-Every requirement is measured on the simulation, not on the script.
+  shoe      the two-cassette shuttle swaps cassettes  target < 30 s
+Timing uses script events and simulated contacts. Studio pauses are illustrative.
 """
 from __future__ import annotations
 
@@ -20,6 +19,7 @@ from pathlib import Path
 import mujoco
 import numpy as np
 
+from .round_plan import HOLE, INITIAL, name as card_name, rank, round_plan, total
 from .scene import (BIN, CARD, E_CARRY, E_GRIP, FLIP_FEED, HOLE_CARD, N_CARDS, NAP, PAD, SHOE,
                     UP_CARD, BACK_X, SEAT_Z, SCOOP, HINGE, ROLLER, GUIDE, FEEDER, build_mjcf, lip_offset,
                     profile_points, shoe_cards, spot_card)
@@ -189,6 +189,14 @@ def deal_plan():
         dx, dy = (UP_CARD if rnd == 0 else HOLE_CARD)
         plan.append((names[k], dx, dy, 0.0, 0, rnd == 0))
         k += 1
+    seats, _, _, _ = round_plan()
+    for i in range(INITIAL, len(seats)):
+        seat = seats[i]
+        if seat == 7:
+            plan.append((names[i], 0.040, HOLE_CARD[1], 0., 0, True))
+        else:
+            x, y, yaw = spot_card(seat, 1)
+            plan.append((names[i], x + .020*math.cos(yaw), y + .020*math.sin(yaw), yaw, 2, True))
     return plan
 
 
@@ -259,43 +267,68 @@ def build_scenario():
     S.go((sx, sy, pick_at(0), 0.0), dur=0.3)
     marks = {"release": [], "flips": [], "deal_start": S.t}
 
-    # ---------------------------------------------------------------- deal
-    for k, (name, x, y, yaw, layer, up) in enumerate(plan):
-        pick(S)
-        place_plate = plate_for_pad(layer * t + t, E_CARRY)
-        if not up:
-            # turn the card over while flying to the dealer spot: first straight up and towards the
-            # players (clear of both cassettes), then across and down once the rotation is done
-            t_f = S.t
-            flip_sequence(S, t_f, math.pi)
-            S.go((sx, sy + 0.07, 0.150, 0.0), dur=0.11)
-            S.go((x, y, place_plate + 0.03, yaw), dur=FLIP_T - 0.11)
-            marks["flips"].append((t_f, S.t))
-        S.go((x, y, place_plate, yaw), z="late" if up else "linear")
-        place(S, marks)
-        if k + 1 < len(plan):
-            S.go((sx, sy, pick_at(k + 1), 0.0), z="early")
-    rel = marks["release"]
-    S.caption(marks["deal_start"], rel[14] + 0.02, "1 · Dağıtım",
-              "Tek vakum pedi kasetten en üstteki kartı alır ve sırayla S1…S7 ile krupiyenin açık kartına bırakır. Her kartın dağıtım süresi 650 ms’nin altında kalır.", 1)
-    S.caption(rel[14] + 0.02, S.t, "2 · Hole card ters konur",
-              "Kart taşınırken parmaklar kısa kenarı kavrar, vakum bırakır, ped 36 mm yukarı çekilir. Servo 180° döner, ped kartı arka yüzünden yeniden tutar, parmaklar geri çekilir: kart yüzü aşağı bırakılır.", 2)
+    seats, actions, dealer, results = round_plan()
+    marks.update(picks=[], decisions=[], requests=[], seats=seats, results=results,
+                 labels={card_name(i): rank(i) for i in range(N_CARDS)})
 
-    # ---------------------------------------------------------------- reveal (dealer's turn)
+    def serve(k):
+        _, x, y, yaw, layer, _ = plan[k]
+        marks["picks"].append(S.t)
+        pick(S)
+        S.go((x, y, plate_for_pad((layer+1)*t, E_CARRY), yaw), z="late")
+        place(S, marks)
+
+    def return_to_shoe(k):
+        S.go((sx, sy, pick_at(k), 0.0), z="early")
+
+    for k in range(INITIAL):
+        if k:
+            return_to_shoe(k)
+        serve(k)
+    rel = marks["release"]
+    t_hole = rel[HOLE-1]+.02
+    S.caption(0, t_hole, "1 · İlk dağıtım",
+              "Bahisler kapandı. Yedi oyuncuya ve krupiyeye sırayla iki tur kart dağıtılır.", 1)
+    return_to_shoe(INITIAL)
+    S.wait(.55)
+    S.caption(t_hole, S.t, "2 · Kapalı kart",
+              "Krupiyenin ikinci kartı kapalı gelir. Yalnızca sırtı görünür. Açık kart 6 olduğu için ön kontrol gerekmez.", 2)
+    t0 = S.t
+    for seat, action, draw in actions:
+        marks["decisions"].append(dict(t=S.t, seat=seat, action=action, draw=draw))
+        S.wait(.32)
+        if draw is not None:
+            marks["requests"].append(S.t)
+            serve(draw)
+            return_to_shoe(draw+1)
+    S.caption(t0, S.t, "3 · Oyuncu kararları",
+              "Sıra S1’den S7’ye geçer. İkiye katlayan oyuncu yalnızca bir kart alır. Kapalı kart krupiyenin sırasına kadar masada kalır.", 3)
     t0 = S.t
     hx, hy = HOLE_CARD
-    S.go((hx, hy, plate_for_pad(t + PICK_GAP, P_UP), 0.0))
+    S.go((hx, hy, plate_for_pad(t + PICK_GAP, P_UP), 0.0), z="late")
     pick(S)
     S.go((hx, hy, 0.105, 0.0), vmax=2.0)
     t_f = S.t
-    flip_sequence(S, t_f, 0.0)
+    flip_sequence(S, t_f, math.pi)
     S.wait(FLIP_T)
     marks["flips"].append((t_f, S.t))
+    marks["turn_start"] = t_f
     S.go((hx, hy, plate_for_pad(t, E_CARRY), 0.0))
     place(S)
     marks["reveal"] = S.t
-    S.caption(t0, S.t, "3 · Hole card açılır", "Ped kapalı kartı alır; parmaklar aynı hareketle kartı yüzü yukarı çevirir ve kart yerine bırakılır.", 3)
-    S.wait(0.3)
+    S.caption(t0, S.t, "4 · Kart açılır", "Oyuncu kararları tamamlandı. Krupiye kapalı kartını çevirir.", 4)
+    t0 = S.t
+    for i in dealer[2:]:
+        marks["requests"].append(S.t)
+        return_to_shoe(i)
+        serve(i)
+    S.go((0, .25, .16, 0), z="early")
+    S.caption(t0, S.t, "5 · Krupiye oynar",
+              f"Krupiye {total(dealer[:2])} ile kart çeker. 17 ve üzerinde durur.", 5)
+    marks["settle"] = S.t
+    S.wait(1.25)
+    S.caption(marks["settle"], S.t, "6 · El sonuçları",
+              f"Krupiye {total(dealer)} ile durur. Eller karşılaştırılır. Eşitlikte bahis iade edilir.", 6)
 
     # ---------------------------------------------------------------- cleanup
     marks["cleanup_start"] = S.t
@@ -314,7 +347,7 @@ def build_cleanup(S, marks):
     S.set("feeder", 200.0, 0.1)
     S.go((start[0], start[1], start[2] + 0.02, 0.0), dur=0.25)
     S.go(start, dur=0.08)
-    S.caption(t_c0, S.t, "4 · Faraş açılır", "Temizlik başlar: faraş 50°'den 0°'a iner, bıçak keçe tüyüne girer, üç silindir içeri döner.", 4)
+    S.caption(t_c0, S.t, "7 · Faraş açılır", "Temizlik başlar: faraş 50°'den 0°'a iner, bıçak keçe tüyüne girer, üç silindir içeri döner.", 7)
 
     # middle pass through the dealer's cards; the scoop tilts back before the braking
     t1 = S.t
@@ -322,7 +355,7 @@ def build_cleanup(S, marks):
     T, timing, t_dec = trapezoid2(d, SWEEP_V, CARRY_A, BRAKE_A)
     S.path(lambda u: lip_to_tool((x_start - d * u, hy), 0.0), T, timing)
     S.set("scoop", TILT, 0.10, at=t1 + t_dec - 0.04)
-    S.caption(t1, S.t, "5 · Ortadan başla", "Faraş krupiye kartlarının altına girer. Kartlar rampadan kayar, huni onları ortalar, alt silindir her yeni kartı destenin altına sürer; kapak desteyi yerinde tutar.", 5)
+    S.caption(t1, S.t, "8 · Ortadan başla", "Faraş krupiye kartlarının altına girer. Kartlar rampadan kayar, huni onları ortalar, alt silindir her yeni kartı destenin altına sürer; kapak desteyi yerinde tutar.", 8)
 
     # transit to the start of the arc, high enough for the fingers to clear the cassettes
     t2 = S.t
@@ -331,7 +364,7 @@ def build_cleanup(S, marks):
     S.go((a_start[0], a_start[1], a_start[2] + 0.06, a_start[3]), vmax=2.5, amax=CARRY_A, z="early")
     S.set("scoop", 0.0, 0.10, at=S.t - 0.10)
     S.go(a_start, dur=0.10)
-    S.caption(t2, S.t, "6 · Yayın başına", "Faraş 26° geriye yatık (kartlar oturakta kalır), aparat S1'in solundaki yay başına gider ve faraşı tekrar indirir.", 6)
+    S.caption(t2, S.t, "9 · Yayın başına", "Faraş 26° geriye yatık (kartlar oturakta kalır), aparat S1'in solundaki yay başına gider ve faraşı tekrar indirir.", 9)
 
     # the arc S1 -> S7, then straight on along the tangent (toward -y, past the bin) at sweep speed:
     # the last pair needs ~0.3 s under the pressure plate before the scoop may brake
@@ -354,7 +387,7 @@ def build_cleanup(S, marks):
     S.path(sweep_pose, T, timing)
     S.set("scoop", TILT, 0.10, at=S.t)
     marks["arc"] = (t3, S.t)
-    S.caption(t3, S.t, "7 · Süpürme S1→S7", f"{arc:.2f} m'lik yay + {RUN_OUT:.2f} m düz çıkış, {SWEEP_V:.1f} m/s ile ({T:.2f} s). Son çift fren başlamadan baskı plakasının altına oturur. Bıçak her kartın altına girer; kartlar huniden geçip oturağa hizalanır, yeni gelen kart destenin altına girer.", 7)
+    S.caption(t3, S.t, "10 · Süpürme S1→S7", f"{arc:.2f} m'lik yay + {RUN_OUT:.2f} m düz çıkış, {SWEEP_V:.1f} m/s ile ({T:.2f} s). Son çift fren başlamadan baskı plakasının altına oturur. Bıçak her kartın altına girer; kartlar huniden geçip oturağa hizalanır, yeni gelen kart destenin altına girer.", 10)
 
     # dump: stop over the bin with the mouth pointing -y, then tip
     t4 = S.t
@@ -366,13 +399,13 @@ def build_cleanup(S, marks):
     t_tip = S.t - DUMP_LEAD                         # tipping starts while the scoop is still braking over the bin
     marks["dump_tilt"] = t_tip
     S.set("scoop", phi_d, 0.18, at=t_tip)
-    S.set("press_lift", 0.012, 0.05, at=t_tip + 0.14)
+    S.set("press_lift", 0.012, 0.05, at=t_tip + 0.15)
     S.set("roller", 60.0, 0.05, at=t_tip + 0.06)
     S.set("guide", 150.0, 0.05, at=t_tip + 0.06)
     S.set("feeder", -200.0, 0.05, at=t_tip + 0.06)
     S.wait(0.50 - DUMP_LEAD)                        # the bottom card leaves last (it rides on the feed roller)
     marks["dump"] = S.t
-    S.caption(t4, S.t, "8 · Boşaltma", "Faraş kutuya yaklaşırken öne yatar. Üç silindir ters döner. Eğilme başladıktan 140 ms sonra baskı plakası kalkar ve kartlar kutuya kayar.", 8)
+    S.caption(t4, S.t, "11 · Boşaltma", "Faraş kutuya yaklaşırken öne yatar. Üç silindir ters döner. Eğilme başladıktan 150 ms sonra baskı plakası kalkar ve kartlar kutuya kayar.", 11)
 
     # fold, then the shoe change
     t5 = S.t
@@ -389,7 +422,7 @@ def build_cleanup(S, marks):
     sx, sy = SHOE["pos"]
     S.go((sx, sy, 0.16, 0.0), dur=0.5)
     S.wait(0.3)
-    S.caption(t5, S.t, "9 · Deste değişimi", "Tur sonunda mekik 105 mm kayar ve kaset B, kaset A’nın yerini alır. Aparat yeni turun ilk kartının üstüne gelir.", 9)
+    S.caption(t5, S.t, "12 · Deste değişimi", "Bu turda kesme kartı sınırına ulaşıldığı varsayılır. Mekik 105 mm kayar ve kaset B, A’nın yerini alır. Aparat yeni turun ilk kartının üstüne gelir.", 12)
     marks["end"] = S.t
 
 
@@ -484,10 +517,15 @@ def run(fps: int = 100, probe=None, t_stop=None, script=None, init_cards=None) -
     snaps, release_snap, clear_t, entry = {}, [], None, {}
     rel_i = 0
     scoop_id = model.body("scoop").id
+    hole_id = model.body(card_name(HOLE)).id
     while data.time < t_end:
         apply(data.time)
         mujoco.mj_step(model, data)
         step += 1
+        # Gate the visible value on the measured normal, not servo command time.
+        if ("turn_start" in marks and "turn" not in marks and data.time >= marks["turn_start"]
+                and data.xmat[hole_id, 8] > 0):
+            marks["turn"] = data.time
         if probe:
             probe(model, data, script)
         step_pen, step_pair = 0.0, None
@@ -587,8 +625,9 @@ def scoop_section(model) -> dict:
 
 def timing_summary(r):
     m = r["marks"]
-    rel = m["release"]
+    rel = m["release"][:INITIAL]
     cyc = [rel[0] - m["deal_start"]] + [b - a for a, b in zip(rel, rel[1:])]
+    cyc.extend(release-request for release, request in zip(m["release"][INITIAL:], m["requests"]))
     t0 = m["cleanup_start"]
     return {"deal_cycles": [round(c, 4) for c in cyc],
             "clear": None if r["clear_t"] is None else round(r["clear_t"] - t0, 3),
@@ -607,7 +646,7 @@ def evaluate(r, cards) -> list[dict]:
     cyc = tm["deal_cycles"]
     worst = int(np.argmax(cyc))
     check("Dağıtım < 650 ms (her kart)", max(cyc) < TARGETS["deal"],
-          f"en uzun {max(cyc) * 1000:.0f} ms (kart {worst + 1}), ortalama {np.mean(cyc) * 1000:.0f} ms; bırakmadan bırakmaya çevrim")
+          f"en uzun {max(cyc) * 1000:.0f} ms (kart {worst + 1}), ortalama {np.mean(cyc) * 1000:.0f} ms; ilk dağıtımda çevrim, ek kartlarda komuttan bırakmaya")
 
     errs, flat_bad, face_bad = [], [], []
     for k, (name, x, y, yaw, layer, up) in enumerate(plan):
@@ -618,27 +657,27 @@ def evaluate(r, cards) -> list[dict]:
             flat_bad.append(name)
         if (nz > 0) != up:
             face_bad.append(name)
-    check("16 kart yerine kondu (±3 mm)", max(errs) < 3.0, f"en büyük hata {max(errs):.2f} mm")
+    check("19 kart yerine kondu (±3 mm)", max(errs) < 3.0, f"en büyük hata {max(errs):.2f} mm")
     check("Oyuncu kartları ve açık kart yüzü yukarı, hole card yüzü aşağı",
           not flat_bad and not face_bad, "hepsi doğru ve düz" if not (flat_bad or face_bad) else f"eğik: {flat_bad}, yanlış yüz: {face_bad}")
 
-    hole = plan[-1][0]
+    hole = plan[HOLE][0]
     pos, q = r["snaps"]["reveal"][hole]
     nz = quat_to_mat(q)[2, 2]
     err = math.hypot(pos[0] - HOLE_CARD[0], pos[1] - HOLE_CARD[1]) * 1000
-    check("Hole card parmaklarla çevrildi: yüzü yukarı, yerinde", nz > 0.99 and err < 3.0,
+    check("Hole card parmaklarla çevrildi: yüzü yukarı, yerinde", nz > 0.99 and err < 3.0 and "turn" in r["marks"],
           f"normal z = {nz:.3f}, konum hatası {err:.2f} mm")
 
-    cap_vac = PAD["x"] * PAD["y"] * 0.8 * 20_000 * 0.4
+    cap_vac = math.pi * PAD["r"]**2 * 0.8 * 20_000 * 0.4
     check("Vakum tutma kuvveti yeterli", r["f_vac"] < cap_vac,
-          f"gereken en fazla {r['f_vac']:.3f} N; 50×64 mm pedde −20 kPa, %40 emniyetle {cap_vac:.1f} N")
+          f"gereken en fazla {r['f_vac']:.3f} N; Ø25 mm vantuzda −20 kPa, %40 emniyetle {cap_vac:.1f} N")
     cap_clamp = 2.0 * 2 * 0.8 * 0.5
     check("Parmak sıkma kuvveti yeterli", r["f_clamp"] < cap_clamp,
           f"gereken en fazla {r['f_clamp']:.3f} N; 2 N yay × 2 yüzey × μ 0.8, %50 emniyetle {cap_clamp:.1f} N")
 
     clear = tm["clear"]
-    check("Masa temizliği < 5 s (16 kart faraşta)", clear is not None and clear < TARGETS["cleanup"],
-          f"{clear:.2f} s" if clear is not None else f"faraşa giren {len(r['entry'])}/16")
+    check("Masa temizliği < 5 s (19 kart faraşta)", clear is not None and clear < TARGETS["cleanup"],
+          f"{clear:.2f} s" if clear is not None else f"faraşa giren {len(r['entry'])}/{len(cards)}")
 
     seat = r["snaps"].get("seat")
     if seat:
@@ -651,19 +690,18 @@ def evaluate(r, cards) -> list[dict]:
             a = math.degrees(math.atan2(Rc[1, 0], Rc[0, 0])) % 180     # card x (short side) vs scoop depth axis
             ang.append(min(a, 180 - a))
         check("Kartlar oturakta hizalı deste oldu", len(on_seat) == len(cards) and max(gaps) < 0.008 and max(ang) < 8,
-              f"oturakta {len(on_seat)}/16; arka duvardan en uzak kart {max(gaps) * 1000:.1f} mm; açı sapması en fazla {max(ang):.1f}°")
-        # the two cards of a spot overlap on the felt and enter together (within 40 ms): they go in as one
-        # group, so the check is per group: every group must end up under everything that entered before it
-        # Check the two dealer singles and seven actual pairs. Missing or merged
-        # entries must never reduce the denominator and silently pass.
-        groups = [[plan[-1][0]], [plan[7][0]]] + [[plan[i][0], plan[i+8][0]] for i in range(7)]
+              f"oturakta {len(on_seat)}/{len(cards)}; arka duvardan en uzak kart {max(gaps) * 1000:.1f} mm; açı sapması en fazla {max(ang):.1f}°")
+        # Dealer singles in sweep order, then each player's complete fan.
+        groups = [[plan[i][0]] for i in (HOLE, N_CARDS-1, 7)]
+        groups.extend([[plan[i][0] for i, seat in enumerate(r["marks"]["seats"]) if seat == spot]
+                       for spot in range(7)])
         entry = r["entry"]
         ordered = all(n in entry for n in cards) and all(
             max(entry[n] for n in a) < min(entry[n] for n in b) for a, b in zip(groups, groups[1:]))
         under = sum(1 for k in range(1, len(groups))
                     if max(loc[n][2] for n in groups[k]) < min(loc[m][2] for g in groups[:k] for m in g))
         check("Yeni kart destenin altına girdi (alttan besleme)", ordered and under == len(groups) - 1,
-              f"{under}/{len(groups) - 1} kart grubu (spot başına 1–2 kart) mevcut destenin altına girdi" + ("" if ordered else ", giriş sırası eksik veya hatalı"))
+              f"{under}/{len(groups) - 1} kart grubu (spot başına 1–3 kart) mevcut destenin altına girdi" + ("" if ordered else ", giriş sırası eksik veya hatalı"))
 
     bx, by = BIN["pos"]
     bw, bl = BIN["inner"]
@@ -678,8 +716,8 @@ def evaluate(r, cards) -> list[dict]:
                 and pos[2] + extent[2] <= BIN["top"] and pos[2] - extent[2] >= BIN["floor"] - 5e-5)
 
     in_bin = [n for n in cards if all(inside_bin(r["snaps"][key][n]) for key in ("dump", "shoe_end"))]
-    check("Boşaltma dahil temizlik < 5 s, 16 kart kutuda", len(in_bin) == len(cards) and tm["cleanup_total"] < TARGETS["cleanup"],
-          f"{tm['cleanup_total']:.2f} s, kutuda {len(in_bin)}/16")
+    check("Boşaltma dahil temizlik < 5 s, 19 kart kutuda", len(in_bin) == len(cards) and tm["cleanup_total"] < TARGETS["cleanup"],
+          f"{tm['cleanup_total']:.2f} s, kutuda {len(in_bin)}/{len(cards)}")
 
     shoe = tm["shoe"]
     car = r["snaps"]["shoe_end"]["_carriage"]

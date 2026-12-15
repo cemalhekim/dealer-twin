@@ -3,7 +3,7 @@
 import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { Group, Vector3 } from "three";
-import { assembly, scara } from "./src/hardware.js";
+import { assembly, scara, GX } from "./src/hardware.js";
 
 const { frames, meta } = JSON.parse(readFileSync(new URL("./data/scenario.json", import.meta.url)));
 assert(frames.length > 0);
@@ -17,6 +17,11 @@ const update = assembly(b, meta.section);
 const obj = (name) => b.world.getObjectByName(name);
 const pt = (g, x = 0, y = 0, z = 0) => new Vector3(x, y, z).applyMatrix4(g.matrixWorld);
 const maxima = {};
+const limits = [152, 152.5, GX.stroke * 1000, 360];
+const peaks = [0, 0, 0, 0];
+let wrist = 0,
+  reach = 0;
+const wrap = (x) => Math.atan2(Math.sin(x), Math.cos(x));
 function aligned(name, a, c, t) {
   const gap = a.distanceTo(c) * 1000;
   maxima[name] = Math.max(maxima[name] || 0, gap);
@@ -31,9 +36,22 @@ for (const { b: poses, t } of frames) {
   arm.update(b.tool.position);
   update();
   b.world.updateMatrixWorld(true);
-  aligned("elbow", pt(obj("upperArm"), 0.425, 0, 0.095), pt(obj("forearm")), t);
-  aligned("wrist", pt(obj("forearm"), 0.425), pt(obj("quill"), 0, 0, 0.46 - b.tool.position.z), t);
-  assert(b.tool.position.z + 0.528 > 0.575 && b.tool.position.z + 0.031 < 0.401, `quill stroke at ${t}`);
+  aligned("elbow", pt(obj("upperArm"), GX.first, 0, 0.1045), pt(obj("forearm")), t);
+  aligned("wrist", pt(obj("forearm"), GX.second), pt(obj("quill"), 0, 0, 0.516 - b.tool.position.z), t);
+  const shoulder = obj("upperArm").rotation.z,
+    forearm = obj("forearm").rotation.z;
+  const yaw = 2 * Math.atan2(b.tool.quaternion.z, b.tool.quaternion.w);
+  // Tool is clocked 180 degrees on the shaft. Unwrap the wrist through the sweep.
+  wrist += wrap(yaw - forearm + Math.PI - wrist);
+  const j3 = GX.zHome - b.tool.position.z - 0.031;
+  assert(j3 >= 0);
+  const deg = 180 / Math.PI;
+  const axes = [wrap(shoulder - Math.PI / 2) * deg, wrap(forearm - shoulder) * deg, j3 * 1000, wrist * deg];
+  axes.forEach((v, i) => {
+    peaks[i] = Math.max(peaks[i], Math.abs(v));
+    assert(Math.abs(v) <= limits[i], `J${i + 1} out of range at ${t}s: ${v}`);
+  });
+  reach = Math.max(reach, Math.hypot(b.tool.position.x, b.tool.position.y - GX.baseY));
   aligned("flange", pt(obj("quill"), 0, 0, 0.031), pt(b.tool, 0, 0, 0.031), t);
   aligned("pad", pt(obj("padRam"), 0, 0, -0.0005), pt(b.pad), t);
   aligned("hinge", pt(b.tool, -0.145, 0, -0.045), pt(b.scoop), t);
@@ -43,3 +61,4 @@ for (const { b: poses, t } of frames) {
   }
 }
 console.log(frames.length, "poses checked. Maximum axis offsets (mm)", maxima);
+console.log("GX10-C854S maximum reach (mm)", reach * 1000, "axis peaks (deg,deg,mm,deg)", peaks);

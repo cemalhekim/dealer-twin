@@ -20,13 +20,15 @@ from __future__ import annotations
 
 import math
 
+from .round_plan import N_CARDS, HOLE, name
+
 # ----------------------------------------------------------------------------- design values
 
 CARD = {"w": 0.063, "l": 0.088, "t": 0.0003, "mass": 0.0018}
-N_CARDS = 16                                          # one round: 7 spots x 2 + dealer up + hole
 
-PLATE = {"x": 0.29, "y": 0.115, "t": 0.004}           # CFRP carrier
-PAD = {"x": 0.050, "y": 0.064, "t": 0.004, "hang": 0.021, "stroke": 0.050}
+
+PLATE = {"x": 0.185, "y": 0.080, "t": 0.004}           # CFRP carrier
+PAD = {"r": 0.0125, "t": 0.004, "hang": 0.021, "stroke": 0.050}
 E_GRIP = 0.036     # pad extension at which the card plane meets the fingers
 E_CARRY = 0.045    # pad extension while carrying/placing: card 9 mm below the fingers
 
@@ -137,7 +139,7 @@ def _qz(a):
 
 
 def shoe_cards() -> list[tuple[str, float, float, float]]:
-    """The round's cards stacked face up in cassette A: (name, x, y, z); c01 on top (dealt first)."""
+    """The round's cards prepared in cassette A (hole card face down): (name, x, y, z); c01 on top (dealt first)."""
     sx, sy = SHOE["pos"]
     t = CARD["t"]
     base = SHOE["stack_top"] - N_CARDS * t             # static stack top under the dynamic cards
@@ -185,7 +187,7 @@ def build_mjcf() -> str:
 
     cards = shoe_cards()
     card_xml = "".join(
-        f'<body name="{n}" pos="{x:.6f} {y:.6f} {z:.6f}"><freejoint/>'
+        f'<body name="{n}" pos="{x:.6f} {y:.6f} {z:.6f}" quat="{"0 0 1 0" if n == name(HOLE) else "1 0 0 0"}"><freejoint/>'
         f'<geom name="{n}_g" type="box" size="{_f(hc)}" mass="{c["mass"]}" class="cardc" rgba="0.95 0.94 0.90 1"/></body>'
         for n, x, y, z in cards)
 
@@ -195,9 +197,7 @@ def build_mjcf() -> str:
         f'<body name="pad" pos="0 0 {-PAD["hang"]}" gravcomp="1">'
         f'<joint name="zpad" type="slide" axis="0 0 -1" range="0 {PAD["stroke"]}" damping="4" armature="0.05"/>'
         '<geom name="rod" type="cylinder" pos="0 0 0.010" size="0.005 0.010" rgba="0.7 0.7 0.72 1" class="ghost" mass="0.02"/>'
-        # hood hides the card face while carried; it stops short of the short edges, where the fingers grip
-        '<geom name="hood" type="box" pos="0 0 -0.0015" size="0.036 0.032 0.0005" rgba="0.1 0.1 0.11 1" class="ghost"/>'
-        f'<geom name="pad_g" type="box" pos="0 0 {-PAD["t"] / 2}" size="{PAD["x"] / 2} {PAD["y"] / 2} {PAD["t"] / 2}" rgba="0.15 0.15 0.17 1" class="pad" mass="0.03"/>'
+        f'<geom name="pad_g" type="cylinder" pos="0 0 {-PAD["t"] / 2}" size="{PAD["r"]} {PAD["t"] / 2}" rgba="0.15 0.15 0.17 1" class="pad" mass="0.03"/>'
         '</body>')
 
     # ---- flipper: feed slide (-y, towards the card) -> servo rotor (axis y, card mid-plane) -> two fingers
@@ -316,10 +316,10 @@ def build_mjcf() -> str:
     tool = (
         '<body name="tool_target" mocap="true" pos="0 0.25 0.16"/>'
         '<body name="tool" pos="0 0.25 0.16" gravcomp="1"><freejoint name="tool_free"/>'
-        + _box("plate", (0, 0, 0), (PLATE["x"] / 2, PLATE["y"] / 2, PLATE["t"] / 2), "0.13 0.13 0.15 1", "tool")
+        + _box("plate", (-0.0525, 0, 0), (PLATE["x"] / 2, PLATE["y"] / 2, PLATE["t"] / 2), "0.13 0.13 0.15 1", "tool")
         + '<geom name="flange" type="cylinder" pos="0 0 0.012" size="0.028 0.008" rgba="0.6 0.6 0.62 1" class="ghost"/>'
         + '<geom name="quill" type="cylinder" pos="0 0 0.12" size="0.010 0.10" rgba="0.75 0.75 0.78 1" class="ghost"/>'
-        + _box("manifold", (0.05, -0.040, 0.010), (0.020, 0.010, 0.006), "0.35 0.35 0.4 1", "ghost")
+        + _box("manifold", (-0.065, -0.024, 0.010), (0.020, 0.010, 0.006), "0.35 0.35 0.4 1", "ghost")
         + _box("flip_bracket", (0, root_y + 0.034, Z_GRIP / 2 + 0.014), (0.008, 0.004, -Z_GRIP / 2 - 0.012), "0.45 0.46 0.5 1", "ghost")
         + _box("bracket_l", (HINGE[0], -(SCOOP["mouth"] / 2 + 0.024), HINGE[2] / 2), (0.010, 0.003, -HINGE[2] / 2 + 0.004), "0.45 0.46 0.5 1", "ghost")
         + _box("bracket_r", (HINGE[0], (SCOOP["mouth"] / 2 + 0.024), HINGE[2] / 2), (0.010, 0.003, -HINGE[2] / 2 + 0.004), "0.45 0.46 0.5 1", "ghost")

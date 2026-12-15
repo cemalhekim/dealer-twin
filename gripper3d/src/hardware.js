@@ -98,8 +98,8 @@ export function assembly(b, section) {
   // Load paths from the wrist to both drop brackets and the transverse slide.
   box(tool, graphite, -137, 0, 2, 24, 205, 10, 3);
   box(tool, alloy, -137, 0, 7, 18, 202, 2);
-  box(tool, graphite, 0, 79, 2, 32, 55, 9, 3);
-  box(tool, alloy, 0, 80, 7, 25, 48, 2);
+  box(tool, graphite, 0, 71, 2, 32, 71, 9, 3);
+  box(tool, alloy, 0, 72, 7, 25, 64, 2);
   box(tool, graphite, 0, 100, -13, 23, 11, 30, 2);
   box(tool, alloy, 0, 99, -25, 26, 17, 5);
   for (const s of [-1, 1]) {
@@ -109,8 +109,8 @@ export function assembly(b, section) {
     shaft(tool, rubber, -145, 105.2 * s, -45, 3, 0.6, "y", 6);
     for (const y of [44, 68, 95]) screw(tool, -137, y * s, 8, 2.6);
     for (const y of [62, 97]) screw(tool, s * 8, y, 8);
-    for (const x of [-109, 127]) screw(tool, x, s * 48, 2.45, 3);
-    box(tool, graphite, 0, 54 * s, 3, 242, 5, 4);
+    for (const x of [-109, 33]) screw(tool, x, s * 29, 2.45, 3);
+    box(tool, graphite, -52, 37 * s, 3, 177, 5, 4);
   }
   shaft(tool, graphite, 0, 0, 3.2, 32, 3.6);
   shaft(tool, graphite, 0, 0, 21, 24, 3);
@@ -118,31 +118,30 @@ export function assembly(b, section) {
   shaft(tool, alloy, 0, 0, 29, 16, 8);
   for (let i = 0; i < 8; i++)
     screw(tool, 26 * Math.cos((i * Math.PI) / 4), 26 * Math.sin((i * Math.PI) / 4), 20, 1.55);
-  badge(tool, "ASTRA   /   01", 81, 12, 2.12, 78, 15);
-  for (let i = 0; i < 6; i++) box(tool, alloy, -100 + i * 8, 0, 2.5, 3, 68, 1);
-  box(tool, graphite, 50, -40, 3, 43, 23, 3);
-  for (const x of [37, 63]) screw(tool, x, -45, 16);
+  badge(tool, "ASTRA   /   01", -78, 14, 2.1, 74, 14);
+  box(tool, graphite, -65, -24, 3, 43, 23, 3);
+  for (const x of [-78, -52]) screw(tool, x, -28, 16);
   for (const [x, y, z] of [
-    [48, -37, 16],
+    [-65, -23, 16],
     [0, -19, 21],
   ]) {
     shaft(tool, brass, x, y, z + 2, 4.2, 5, "z", 6);
     shaft(tool, blue, x, y, z + 5, 4, 2);
   }
   pipe(tool, blue, 2.6, [
-    [48, -37, 21],
-    [48, -37, 32],
-    [32, -36, 45],
-    [8, -27, 43],
+    [-65, -23, 21],
+    [-65, -23, 32],
+    [-50, -24, 45],
+    [-16, -24, 43],
     [0, -19, 34],
     [0, -19, 26],
   ]);
   // The rod extends with the measured pad stroke. Its sleeve stays on the tool.
   shaft(tool, graphite, 0, 0, -10, 14, 18);
   shaft(tool, alloy, 0, 0, -19, 11, 3);
-  shaft(pad, graphite, 0, 0, 2, 15, 4);
+  shaft(pad, graphite, 0, 0, 2, 11, 4);
   shaft(pad, alloy, 0, 0, 5, 10, 4);
-  for (const s of [-1, 1]) for (const y of [-24, 24]) screw(pad, 20 * s, y, 0);
+
   const ram = shaft(b.tool, chrome, 0, 0, 0, 6, 1);
   ram.name = "padRam";
   box(slide, alloy, 0, 16, 18, 19, 21, 18, 2);
@@ -275,78 +274,66 @@ export function assembly(b, section) {
   };
 }
 
+// Epson GX10-C854S tabletop dimensions, GX series manual Rev.11 pp.339,417.
+// The shell is illustrative. Origin of joint 1 faces the players (+Y).
+export const GX = { first: 0.45, second: 0.4, baseY: -0.06, zHome: 0.3935, stroke: 0.42 };
 export function scara(world) {
   const root = group(world),
-    base = group(root, 0, -60),
-    first = group(root, 0, -60, 365),
+    base = group(root, 0, GX.baseY * 1000),
+    first = group(root, 0, GX.baseY * 1000, 411.5),
     second = group(root),
     wrist = group(root);
   first.name = "upperArm";
   second.name = "forearm";
   wrist.name = "quill";
-  for (const [z, r, h, m] of [
-    [7, 84, 14, graphite],
-    [19, 73, 11, alloy],
-    [32, 65, 16, graphite],
-    [162, 58, 250, ceramic],
-    [289, 59, 9, orange],
-    [307, 61, 28, graphite],
-    [324, 55, 9, chrome],
-  ])
-    shaft(base, m, 0, 0, z, r, h);
-  for (let i = 0; i < 10; i++) screw(base, 76 * Math.cos(i * 0.628), 76 * Math.sin(i * 0.628), 14, 4);
-  for (const [g, r] of [
-    [first, 56],
-    [second, 48],
-  ]) {
-    box(g, ceramic, 212.5, 0, 0, 425, r * 1.86, 76, 15);
-    box(g, graphite, 212.5, 0, -28, 410, r * 1.9, 14, 5);
-    for (const x of [0, 425]) {
-      shaft(g, ceramic, x, 0, 0, r, 76);
-      shaft(g, graphite, x, 0, 38, r * 0.91, 5);
-      shaft(g, alloy, x, 0, 42, r * 0.7, 5);
-      for (let i = 0; i < 6; i++)
-        screw(g, x + r * 0.8 * Math.cos((i * Math.PI) / 3), r * 0.8 * Math.sin((i * Math.PI) / 3), 41, 3);
-    }
-    for (let i = 0; i < 7; i++) box(g, graphite, 93 + i * 9, 0, 38, 4, 51, 1.2);
-    badge(g, "ASTRA", 278, -r * 0.93 - 0.1, 4, 111, 26, rad);
-    box(g, orange, 344, 0, 2, 12, r * 1.87, 73, 5);
+  box(base, graphite, 0, 0, 10, 240, 240, 20, 11);
+  for (const x of [-100, 100]) for (const y of [-100, 100]) screw(base, x, y, 20, 8);
+  shaft(base, alloy, 0, 0, 30, 99, 20);
+  shaft(base, ceramic, 0, 0, 178, 94, 280);
+  shaft(base, graphite, 0, 0, 322, 95, 14);
+  shaft(base, ceramic, 0, 0, 345, 93, 36);
+  shaft(base, chrome, 0, 0, 367, 76, 11);
+  const length = GX.first * 1000;
+  box(first, ceramic, length / 2, 0, 0, length, 153, 80, 14);
+  for (const x of [0, length]) {
+    shaft(first, ceramic, x, 0, 0, 78, 80);
+    shaft(first, alloy, x, 0, 40, 65, 6);
+    for (let i = 0; i < 8; i++)
+      screw(first, x + 59 * Math.cos((i * Math.PI) / 4), 59 * Math.sin((i * Math.PI) / 4), 43, 3);
   }
-  // Paired pneumatic lines and clamps routed along the upper link.
-  for (const y of [-12, 12]) {
-    shaft(second, brass, 31, y, 44, 6, 10, "z", 6);
-    shaft(second, brass, 387, y, 44, 6, 12, "z", 6);
-    pipe(second, y < 0 ? rubber : blue, 4, [
-      [31, y, 48],
-      [37, y, 66],
-      [74, y, 71],
-      [156, y, 55],
-      [278, y, 55],
-      [355, y, 69],
-      [381, y, 65],
-      [387, y, 49],
-    ]);
-  }
-  for (const x of [180, 265]) {
-    box(second, graphite, x, 0, 46, 15, 51, 16, 3);
-    box(second, alloy, x, 0, 60, 12, 48, 4);
-    for (const y of [-20, 20]) screw(second, x, y, 62);
-  }
-  shaft(first, graphite, 425, 0, 49, 41, 20);
-  shaft(first, orange, 425, 0, 50, 42, 6);
-  shaft(second, graphite, 425, 0, -44, 34, 20);
-  shaft(second, chrome, 425, 0, -56, 27, 6);
-  shaft(second, graphite, 425, 0, 78, 30, 74);
-  shaft(second, led, 425, 0, 110, 30.5, 4);
-  shaft(wrist, chrome, 0, 0, 279.5, 12, 497);
-  shaft(wrist, graphite, 0, 0, 528, 15, 10);
+  shaft(first, graphite, length, 0, 53, 64, 26);
+  shaft(first, chrome, length, 0, 57, 65, 6);
+  const end = GX.second * 1000;
+  box(second, graphite, 197, 0, -29, 500, 151, 21, 10);
+  box(second, ceramic, 122, 0, 80, 384, 158, 198, 33);
+  box(second, ceramic, 335, 0, 29, 216, 139, 96, 23);
+  shaft(second, ceramic, end, 0, 20, 56, 110);
+  shaft(second, graphite, end, 0, -43, 32, 14);
+  shaft(second, chrome, end, 0, -58, 22, 18);
+  shaft(second, alloy, end, 0, 76, 28, 8);
+  shaft(second, led, 14, 0, 183, 12, 10);
+  for (let i = 0; i < 9; i++) box(second, graphite, 30 + i * 10, 0, 179, 4, 69, 2);
+  badge(second, "GX10-C854S", 151, -79.2, 69, 159, 33, rad);
+  badge(second, "GX10-C854S", 151, 79.2, 69, 159, 33, -rad);
+  pipe(second, rubber, 7, [
+    [263, 0, 170],
+    [279, 0, 193],
+    [304, 0, 192],
+    [328, 0, 145],
+    [355, 0, 79],
+  ]);
+  shaft(wrist, chrome, 0, 0, 361, 12.5, 660);
+  shaft(wrist, graphite, 0, 0, 691, 19.75, 10);
   for (const g of [base, first, second, wrist]) batch(g);
   function update(tool) {
     const dx = tool.x,
-      dy = tool.y + 0.06;
-    const theta = Math.atan2(dy, dx) - Math.acos(Math.min(1, Math.hypot(dx, dy) / 0.85));
+      dy = tool.y - GX.baseY,
+      r = Math.hypot(dx, dy);
+    const { first: a, second: b } = GX;
+    const theta =
+      Math.atan2(dy, dx) - Math.acos(T.MathUtils.clamp((r * r + a * a - b * b) / (2 * a * r), -1, 1));
     first.rotation.z = theta;
-    second.position.set(0.425 * Math.cos(theta), -0.06 + 0.425 * Math.sin(theta), 0.46);
+    second.position.set(a * Math.cos(theta), GX.baseY + a * Math.sin(theta), 0.516);
     second.rotation.z = Math.atan2(tool.y - second.position.y, tool.x - second.position.x);
     wrist.position.copy(tool);
   }

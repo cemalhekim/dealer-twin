@@ -43,7 +43,7 @@ const fmt = (v, ok) => Object.assign(new String(v), { ok });
 const timing = `<table class="tm"><tr><th>Ölçüt</th><th>Simülasyon</th><th>Hedef</th><th></th></tr>
 ${row("Kart başına dağıtım (en uzun)", fmt(`${Math.round(Math.max(...cyc) * 1000)} ms`, Math.max(...cyc) < tg.deal), `&lt; ${tg.deal * 1000} ms`)}
 ${row("Kart başına dağıtım (ortalama)", fmt(`${Math.round((cyc.reduce((a, b) => a + b, 0) / cyc.length) * 1000)} ms`, true), "—")}
-${row("Masa temizliği (16 kart faraşta)", fmt(`${tm.clear.toFixed(2)} s`, tm.clear < tg.cleanup), `&lt; ${tg.cleanup} s`)}
+${row("Masa temizliği (19 kart faraşta)", fmt(`${tm.clear.toFixed(2)} s`, tm.clear < tg.cleanup), `&lt; ${tg.cleanup} s`)}
 ${row("Temizlik + boşaltma", fmt(`${tm.cleanup_total.toFixed(2)} s`, tm.cleanup_total < tg.cleanup), `&lt; ${tg.cleanup} s`)}
 ${row("Deste (kaset) değişimi", fmt(`${tm.shoe.toFixed(2)} s`, tm.shoe < tg.shoe), `&lt; ${tg.shoe} s`)}
 </table>`;
@@ -74,7 +74,7 @@ ${ui}
 <div id="app">
 <header>
 <div class="wordmark"><svg width="26" height="24" viewBox="0 0 26 24" fill="none" aria-hidden="true"><path d="M2 21L13 2l11 19h-6L13 12l-5 9Z" fill="#ff8038"/></svg>ASTRA</div>
-<h1>Robotik krupiye</h1>
+<h1>Robotik krupiye · Epson GX10-C854S</h1>
 <div class="metrics"><span>Dağıtım <b>${Math.round(Math.max(...cyc)*1000)} ms</b></span><span>Temizlik <b>${tm.cleanup_total.toFixed(2)} s</b></span><span>Kaset <b>${tm.shoe.toFixed(2)} s</b></span></div>
 <button id="report" aria-expanded="false" aria-controls="results">Fizik raporu <b class="${passed===S.checks.length?'ok':'bad'}">${passed}/${S.checks.length}</b> <span>↗</span></button>
 </header>
@@ -84,6 +84,7 @@ ${ui}
 <main><div id="view"></div>
 <div id="views"><button id="auto">Otomatik</button><button data-view="genel">Genel</button><button data-view="ust">Üstten</button><button data-view="oyuncu">Oyuncu</button><button data-view="arac">Takip</button></div>
 <div id="layers"><button id="lab">Etiketler</button><button id="armt" class="on">Robot kolu</button></div>
+<div id="round"><div id="house"></div><div id="players"></div></div>
 <div id="inst"><div>Vakum<b id="i-vac"></b></div><div>Ped stroku<b id="i-pad"></b></div><div>Besleme<b id="i-feed"></b></div><div>Çevirme<b id="i-flip"></b></div><div>Parmaklar<b id="i-clamp"></b></div><div>Faraş açısı<b id="i-scoop"></b></div><div>Giriş silindiri<b id="i-roll"></b></div></div>
 </main>
 <aside id="results" hidden><button id="close" aria-label="Raporu kapat">×</button>
@@ -93,17 +94,17 @@ ${ui}
 <h2 style="margin-top:14px">Tasarım değerleri</h2>
 <table>
 <tr><td>Kart</td><td>63 × 88 × 0,3 mm, 1,8 g</td></tr>
-<tr><td>Vakum pedi</td><td>tek ped 50 × 64 mm köpük dudaklı, voice-coil Z strok 50 mm; −20 kPa, %40 emniyetle 20,5 N</td></tr>
+<tr><td>Vakum pedi</td><td>Ø25 mm tek vantuz, 50 mm Z stroku. −20 kPa ve model katsayılarıyla 3,14 N</td></tr>
 <tr><td>Çevirme ünitesi</td><td>lineer besleme 12 mm (parmak kartın kenarını 10 mm kavrar), servo 180°, yaylı üst parmak 2 N ön yük, 25° pahlı uçlar, kam ile açılır</td></tr>
-<tr><td>Hole card akışı</td><td>ped tutar → parmaklar kavrar → vakum kapanır, ped çekilir → servo 180° → ped iner, vakum açılır → parmaklar bırakır; uçuş sırasında, 232 ms</td></tr>
-<tr><td>Kol</td><td>Dağıtım profili 4 m/s ve 45 m/s². Z hareketiyle birlikte komut tepe değerleri 4,05 m/s ve 149,44 m/s².</td></tr>
+<tr><td>Kapalı kart</td><td>ped tutar → parmaklar kavrar → vakum kapanır, ped çekilir → servo 180° → ped iner, vakum açılır → parmaklar bırakır; masada açılış, 232 ms</td></tr>
+<tr><td>Kol</td><td>Epson GX10-C854S · 450 + 400 mm, Z 420 mm, nominal yük 5 kg. Taşıyıcı 185 × 80 mm. Dağıtım profili 4 m/s ve 45 m/s². Z hareketiyle birlikte komut tepe değerleri 4,05 m/s ve 149,44 m/s².</td></tr>
 <tr><td>Faraş</td><td>150 mm ağız → 94 mm oturak (huni), rampa 17,7° → 0° düzleşir; oturak kartın %75'ini taşır, %25'i rampaya taşar</td></tr>
 <tr><td>Faraş içi</td><td>Ø22 köpük giriş silindiri (1,65 m/s), yaylı bastırma silindiri, Ø12 alt besleme silindiri, yaylı baskı plakası (0,24 N ön yük, 15 mm strok, boşaltmada 2 N kaldırıcı)</td></tr>
 <tr><td>Temizlik</td><td>krupiye kartları ortadan, sonra S1→S7 yayı (r 645 mm) + 0,30 m düz çıkış, 1,2 m/s; fren 6 m/s²</td></tr>
 <tr><td>Deste değişimi</td><td>iki kasetli mekik, 105 mm kayar</td></tr>
 <tr><td>Sürtünme (model)</td><td>kart–keçe 0,55 · kart–kart 0,30 · bıçak 0,10 · taban 0,15 · parmak 0,8</td></tr>
 </table>
-<p class="note">Değerler tasarım/model değerleridir; donanımda ölçülmedi. SCARA kolu, mil yatakları, yaylar ve bağlantı detayları görseldir. Simülasyonda aparat, kola bağlı kabul edilen bir hedefe kaynaklı serbest gövdedir. Kartlar rijit kutu olarak modellendi (bükülme ve hava direnci yok); kasetlerdeki kalan kartlar sabit yığındır. Parmakları açan kam yalnızca itebilen bir aktüatörle temsil edildi. Faraş tabanı görselde kutularla temsil edilir. Kart köşeleri ve parmak uçlarının kaplaması yalnızca görselde yuvarlatılmıştır.</p>
+<p class="note">Değerler tasarım/model değerleridir; donanımda ölçülmedi. SCARA kolu, mil yatakları, yaylar ve bağlantı detayları görseldir. Simülasyonda aparat, kola bağlı kabul edilen bir hedefe kaynaklı serbest gövdedir. Kartlar rijit kutu olarak modellendi (bükülme ve hava direnci yok); kaset kapakları görseldir. Kapalı kartın kasette ters hazırlandığı varsayılır. Karar süreleri gösterim için kısaltılmıştır. Parmakları açan kam yalnızca itebilen bir aktüatörle temsil edildi. Faraş tabanı görselde kutularla temsil edilir. Kart köşeleri ve parmak uçlarının kaplaması yalnızca görselde yuvarlatılmıştır.</p>
 </aside>
 <footer>
 <button id="play" aria-label="Oynat veya durdur">▶</button>

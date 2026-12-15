@@ -180,25 +180,10 @@ const rollerTex = canvasTex(256, 64, (g, w, h) => {
   for (let x = 0; x < w; x += 64) g.fillRect(x, 0, 3, h);
 });
 
-// card identities (rank + suit): c01..c07 first round S1..S7, c08 dealer's up card, c09..c15 second round, c16 hole card
-const CARD_LABEL = {
-  c01: "4♣",
-  c02: "6♠",
-  c03: "Q♦",
-  c04: "9♥",
-  c05: "K♥",
-  c06: "9♦",
-  c07: "5♥",
-  c08: "6♦",
-  c09: "J♥",
-  c10: "3♦",
-  c11: "2♣",
-  c12: "8♣",
-  c13: "7♣",
-  c14: "Q♠",
-  c15: "3♣",
-  c16: "10♣",
-};
+const ROUND = META.marks;
+const CARD_LABEL = ROUND.labels;
+const HOLE = 15;
+const printedCards = [];
 
 // ------------------------------------------------------------------ table (visual only; the physics felt is the plane z = 0)
 function buildTable() {
@@ -294,7 +279,7 @@ function buildTable() {
     ctx.fillRect(0, 0, 128, 128);
   });
   for (const [x, y, w, h] of [
-    [0, -0.055, 0.245, 0.21],
+    [0, -0.055, 0.29, 0.25],
     [0, 0.25, 0.49, 0.21],
     [0.45, -0.04, 0.23, 0.25],
   ]) {
@@ -469,48 +454,67 @@ DATA.geoms
     const mesh = new THREE.Mesh(cardBlank(a, b, c), [faceMat, backMat, cardEdge]);
     mesh.castShadow = mesh.receiveShadow = true;
     bodies[body].add(mesh);
+    printedCards.push({ mesh, faceMat, i: META.cards.indexOf(body) });
   });
 
-// the two shoe cassettes' static stacks: card edges with a face on top, carried by the shuttle
-{
-  const edges = canvasTex(64, 256, (g, w, h) => {
-    for (let y = 0; y < h; y += 2) {
-      g.fillStyle = y % 4 ? "#ece8dc" : "#d6d0c2";
-      g.fillRect(0, y, w, 2);
-    }
-  });
-  const em = new THREE.MeshStandardMaterial({ map: edges, roughness: 0.7 });
-  [
-    ["cassA_stack", "J♦"],
-    ["cassB_stack", "A♠"],
-  ].forEach(([name, face]) => {
-    const st = DATA.geoms.find((g) => g.name === name);
-    const [a, b, c] = st.size;
-    const top = new THREE.MeshStandardMaterial({ map: cardFace(face), roughness: 0.45 });
-    const stack = new THREE.Mesh(new THREE.BoxGeometry(2 * a, 2 * b, 2 * c), [em, em, em, em, top, em]);
-    stack.position.set(...st.pos);
-    stack.receiveShadow = true;
-    (bodies[st.body] || world).add(stack);
-  });
+// Two dark, shuttered cassettes. Only the card being presented is rendered.
+// The shutter and the internal orientation stage are illustrative, outside MuJoCo.
+const shutters = [];
+for (const dx of [0, 0.105]) {
+  const cover = new THREE.Group();
+  cover.position.set(dx, 0, 0.053);
+  bodies.carriage.add(cover);
+  for (const s of [-1, 1]) {
+    const rail = new THREE.Mesh(new RoundedBoxGeometry(0.006, 0.104, 0.007, 2, 0.001), STYLE.alu2());
+    rail.position.set(s * 0.036, 0, -0.0005);
+    cover.add(rail);
+    const leaf = new THREE.Mesh(new THREE.BoxGeometry(0.0335, 0.096, 0.002), STYLE.dark());
+    leaf.receiveShadow = true;
+    cover.add(leaf);
+    shutters.push({ leaf, s, dx });
+    const edge = new THREE.Mesh(new THREE.BoxGeometry(0.001, 0.084, 0.0004), std(0xda762a));
+    edge.position.set(-s * 0.015, 0, 0.00115);
+    leaf.add(edge);
+  }
+  for (const s of [-1, 1]) {
+    const cap = new THREE.Mesh(new RoundedBoxGeometry(0.07, 0.006, 0.005, 2, 0.001), STYLE.dark());
+    cap.position.set(0, 0.049 * s, -0.001);
+    cover.add(cap);
+  }
 }
-
-// pad rim (orange foam lip) and vacuum glow, children of the pad body
+function presentCards(t) {
+  let open = 0;
+  for (const { mesh, faceMat, i } of printedCards) {
+    const dt = t - ROUND.picks[i];
+    mesh.visible = dt >= -0.025;
+    // Keep the hidden value out of every viewing angle, even under the felt
+    // and after scrubbing backwards from the end of the hand.
+    mesh.material[0] = (i === HOLE ? t >= ROUND.turn : dt >= -0.025) ? faceMat : backMat;
+    if (dt >= -0.08 && dt <= 0.075)
+      open = Math.max(
+        open,
+        THREE.MathUtils.smoothstep(dt, -0.08, -0.025) * (1 - THREE.MathUtils.smoothstep(dt, 0.046, 0.075)),
+      );
+  }
+  for (const { leaf, s, dx } of shutters) {
+    const k = dx ? 0 : open;
+    leaf.scale.x = 1 - k;
+    leaf.visible = k < 0.999;
+    leaf.position.x = s * 0.01675 * (1 + k);
+  }
+}
 let padGlow;
 {
   const pad = DATA.geoms.find((g) => g.name === "pad_g");
-  const [a, b, c] = pad.size;
-  const rim = new THREE.Mesh(
-    new THREE.BoxGeometry(2 * a + 0.002, 2 * b + 0.002, 0.0015),
-    std(0xff7a1a, { roughness: 0.7 }),
-  );
-  rim.position.set(pad.pos[0], pad.pos[1], pad.pos[2] - c + 0.00075);
-  rim.castShadow = true;
+  const [radius, half] = pad.size;
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(radius - 0.00065, 0.0008, 10, 48), std(0xeb7523));
+  rim.position.z = pad.pos[2] - half + 0.00065;
   bodies.pad.add(rim);
   padGlow = new THREE.Mesh(
-    new THREE.BoxGeometry(2 * a + 0.012, 2 * b + 0.012, 0.0012),
-    new THREE.MeshBasicMaterial({ color: 0x38e1ff, transparent: true, opacity: 0, depthWrite: false }),
+    new THREE.TorusGeometry(radius, 0.00045, 8, 48),
+    new THREE.MeshBasicMaterial({ color: 0x38e1ff, transparent: true, opacity: 0 }),
   );
-  padGlow.position.set(pad.pos[0], pad.pos[1], pad.pos[2] + c + 0.004);
+  padGlow.position.z = pad.pos[2];
   bodies.pad.add(padGlow);
 }
 // clamp glow on the fingers while they hold a card
@@ -538,7 +542,7 @@ function label(parent, text, pos, cls = "", key = "") {
   labels.push(o);
   return o;
 }
-label(bodies.pad, "Vakum pedi 50×64", [0, -0.05, 0.0], "", "pad");
+label(bodies.pad, "Vantuz Ø25 mm", [0, -0.05, 0.0], "", "pad");
 label(bodies.tool, "Voice-coil Z", [0.03, -0.04, 0.03], "", "coil");
 label(bodies.feed, "Lineer besleme 12 mm", [0, 0.03, 0.03], "", "feed");
 label(bodies.rotor, "Çevirme servosu 180°", [0, 0.02, 0.012], "", "servo_f");
@@ -553,15 +557,18 @@ label(bodies.scoop, "Oturak + arka duvar", [-0.02, 0.06, -0.01], "", "seat");
 label(bodies.carriage, "Kaset A", [0, -0.07, 0.05], "", "shoe");
 label(bodies.carriage, "Kaset B", [0.105, -0.07, 0.05], "", "shoe");
 label(world, "Atık kutusu", [0.45, -0.05, 0.1], "", "bin");
-label(bodies.c16, "Hole card", [0, -0.05, 0.005], "card", "hole");
+label(bodies.c16, "Kapalı kart", [0, -0.05, 0.005], "card", "hole");
 label(bodies.c08, "Açık kart", [0, -0.05, 0.005], "card", "up");
 const vacTag = label(bodies.pad, "VAKUM −20 kPa", [0, 0.05, 0.0], "vac", "vac");
 // labels shown per step (keys), so each step names only the parts that act in it
 const STEP_LABELS = [
   ["pad", "coil", "feed", "servo_f", "finger", "shoe"], // 1 deal
-  ["feed", "servo_f", "finger", "pad", "hole"], // 2 hole card flipped in flight
+  ["up", "hole"],
+  ["up", "hole"],
   ["feed", "servo_f", "finger", "hole"], // 3 reveal
-  ["scoop", "lip", "roller", "guide", "feeder", "presser", "seat"], // 4 deploy
+  ["pad", "up"],
+  ["up"],
+  ["scoop", "lip", "roller", "guide", "feeder", "presser", "seat"],
   ["lip", "roller", "presser", "hole", "up"], // 5 middle pass
   ["scoop", "seat"], // 6 to the arc
   ["lip", "roller", "guide", "feeder", "presser"], // 7 sweep
@@ -598,6 +605,7 @@ function applyTime(t) {
   }
   const c = u < 0.5 ? fa.c : fb.c;
   const tool = bodies.tool.position;
+  presentCards(t);
   updateArm(tool);
   updateHardware();
   const on = c.vacuum > 0.5;
@@ -788,8 +796,11 @@ function viewPreset(name) {
 // per-step automatic shots: offset from a target (physics); "tool" follows the end effector
 const SHOTS = [
   { at: [0, 0.37, 0.11], off: [0.3, 1.2, 0.95] },
-  { follow: "rotor", off: [0.176, 0.115, 0.049], look: [0, -0.035, 0.004] },
+  { at: [0.04, 0.398, 0.035], off: [0.025, 0.255, 0.435] },
+  { at: [0, 0.44, 0.02], off: [0.015, 0.96, 0.96] },
   { follow: "rotor", off: [0.177, -0.138, 0.054], look: [0, -0.035, 0.003] },
+  { at: [0.04, 0.41, 0.035], off: [0.09, 0.34, 0.46] },
+  { at: [0, 0.43, 0.015], off: [0.01, 0.8, 1.18] },
   { follow: "tool", off: [-0.24, -0.41, 0.17], look: [-0.11, 0, -0.015] },
   { follow: "lip", ahead: 0.26, side: 0.24, up: 0.135 },
   { follow: "scoop", off: [-0.23, 0.57, 0.31] },
@@ -842,10 +853,10 @@ function updateCamera(k, dt) {
     // Compose from the recorded pose, independent of frame rate, speed and seek history.
     if (camMode === "steps" && k === 0) {
       const w = THREE.MathUtils.smoothstep(t, 0.35, 1.45);
-      camGoal.look.lerp(P(0, 0.35, 0.2), 1 - w);
-      camGoal.pos.lerp(P(0.96, 1.64, 1.08), 1 - w);
+      camGoal.look.lerp(P(0, 0.35, 0.27), 1 - w);
+      camGoal.pos.lerp(P(1.05, 1.8, 1.22), 1 - w);
     }
-    if (camMode === "steps" && k === 7) {
+    if (camMode === "steps" && k === 10) {
       // Pan up from the run-out to the bin without losing the low scoop.
       const tip = META.marks.dump_tilt;
       const w = 1 - THREE.MathUtils.smoothstep(t, tip - 0.47, tip);
@@ -865,7 +876,8 @@ function updateCamera(k, dt) {
       camGoal.look.copy(P(0.2, 0.39, 0.06));
       camGoal.pos.copy(P(0.54, 1.22, 0.86));
     }
-    const fit = Math.max(1, (wide ? 1.52 : 1.02) / camera.aspect);
+    const panoramic = wide || (camMode === "steps" && (k === 2 || k === 5));
+    const fit = Math.max(1, (panoramic ? 1.58 : 1.02) / camera.aspect);
     camera.position.copy(camGoal.pos).sub(camGoal.look).multiplyScalar(fit).add(camGoal.look);
     controls.target.copy(camGoal.look);
     flying = false;
@@ -908,6 +920,7 @@ function loop(now) {
   scrub.value = t;
   applyTime(t);
   const k = captionAt(t);
+  showRound(t, k);
   updateCamera(k, dt);
   controls.update();
   renderer.render(scene, camera);
@@ -924,3 +937,69 @@ window.__viewer = {
     return t;
   },
 };
+
+// Build only the information visible at this point of the recording.
+const moves = { stand: "Dur", hit: "Kart iste", double: "İkiye katla", blackjack: "Blackjack" };
+let previous = "";
+function showRound(t, k) {
+  const show = k < 6;
+  $("round").hidden = !show;
+  $("inst").hidden = show;
+  if (!show) return;
+  const count = META.release.filter((time) => time <= t).length;
+  const decisions = ROUND.decisions.filter((a) => a.t <= t);
+  const turned = t >= ROUND.reveal,
+    settled = t >= ROUND.settle,
+    betting = t < ROUND.deal_start;
+  const key = [count, decisions.length, turned, settled, betting, k].join("/");
+  if (key === previous) return;
+  previous = key;
+  if (k === 0)
+    $("cap-text").textContent = betting
+      ? "Yedi oyuncu birer birim yatırır. Bu turda doğal blackjack 3:2 öder."
+      : CAPS[0].text;
+  const seats = Array.from({ length: 8 }, () => []);
+  for (let i = 0; i < count; i++)
+    seats[ROUND.seats[i]].push(i === HOLE && !turned ? null : CARD_LABEL[META.cards[i]]);
+  function points(cards) {
+    let n = 0,
+      aces = 0;
+    for (const c of cards) {
+      if (!c) continue;
+      if (c[0] === "A") {
+        aces++;
+        n += 11;
+      } else n += Number(c.slice(0, -1)) || 10;
+    }
+    while (n > 21 && aces > 0) {
+      n -= 10;
+      aces--;
+    }
+    return n || "–";
+  }
+  const dealer = seats[7];
+  const tiles = dealer
+    .map((c) =>
+      c
+        ? `<span class="playing-card ${RED.has(c.slice(-1)) ? "red" : ""}">${c}</span>`
+        : '<span class="playing-card back" aria-label="Kapalı kart"></span>',
+    )
+    .join("");
+  $("house").innerHTML = dealer.length
+    ? `Krupiye ${tiles}<b>${points(dealer)}${dealer.includes(null) ? " + ?" : ""}</b>`
+    : betting
+      ? "Bahisler açık · 1 birim / oyuncu"
+      : "Bahisler kapandı";
+  $("players").innerHTML = seats
+    .slice(0, 7)
+    .map((cards, i) => {
+      const current = k === 2 && decisions.at(-1)?.seat === i;
+      const move = decisions.filter((a) => a.seat === i).at(-1)?.action;
+      const result = ROUND.results[i];
+      const net = (result.net > 0 ? "+" : "") + String(result.net).replace(".", ",");
+      const label = settled ? result.result : moves[move] || (betting ? "1 birim" : "");
+      const style = settled ? { Kazandı: "win", Blackjack: "win", Kaybetti: "loss" }[label] || "" : "";
+      return `<div class="${current ? "acting" : ""} ${style}"><small>S${i + 1}${move === "double" ? " ×2" : ""}</small><strong>${points(cards)}</strong><span>${label}</span>${settled ? "<b>" + net + "</b>" : ""}</div>`;
+    })
+    .join("");
+}
