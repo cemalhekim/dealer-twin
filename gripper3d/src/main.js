@@ -344,14 +344,11 @@ function styleFor(name) {
   if (name === "pad_g") return STYLE.pad();
   if (name === "hood") return mat("hood", () => std(0x15171b, { roughness: 0.6 }));
   if (name.startsWith("finger")) return STYLE.finger();
-  if (name.endsWith("_nose") || name.endsWith("_throat")) return STYLE.lip();
-  if (name.startsWith("wall_")) return STYLE.wall();
-  if (name.startsWith("floor") || name === "back") return STYLE.floor();
+  if (name === "back") return STYLE.floor();
   if (name.startsWith("presser")) return STYLE.presser();
   if (name === "roller_g" || name === "guide_g") return STYLE.roller();
   if (name === "feeder_g") return STYLE.feeder();
   if (["flange", "bracket_l", "bracket_r", "flip_bracket", "feed_rail"].includes(name)) return STYLE.alu();
-  if (name === "fixed_ramp") return STYLE.floor();
   if (["servo", "servo_f", "motor", "feed_motor", "horn"].includes(name)) return STYLE.dark();
   return STYLE[name] ? STYLE[name]() : std(0x888888);
 }
@@ -420,9 +417,108 @@ META.tracked.forEach((n) => {
 });
 bodies.world = world;
 
+// Sweep a rounded section along X. All section dimensions are in mm.
+// Build separate skins either side of the door pivot so the gap opens with it.
+function fairing(parent, material, start, end, section) {
+  const vertices = [],
+    indices = [],
+    steps = Math.ceil(end - start) * 2,
+    ring = 24;
+  for (let i = 0; i <= steps; i++) {
+    const x = i === steps ? end : start + ((end - start) * i) / steps;
+    const [y, z, w, h, r] = section(x);
+    for (let j = 0; j < ring; j++) {
+      const corner = Math.floor(j / 6);
+      const a = ((corner + (j % 6) / 5) * Math.PI) / 2;
+      const dy = (corner === 0 || corner === 3 ? 1 : -1) * (w - r) + r * Math.cos(a);
+      const dz = (corner < 2 ? 1 : -1) * (h - r) + r * Math.sin(a);
+      vertices.push(x * 0.001, (y + dy) * 0.001, (z + dz) * 0.001);
+      if (i) {
+        const p = (i - 1) * ring + j,
+          q = (i - 1) * ring + ((j + 1) % ring);
+        indices.push(p, q, q + ring, p, q + ring, p + ring);
+      }
+    }
+  }
+  for (const [offset, reverse] of [
+    [0, true],
+    [steps * ring, false],
+  ]) {
+    const center = vertices.length / 3;
+    const x = reverse ? start : end,
+      [y, z] = section(x);
+    vertices.push(x * 0.001, y * 0.001, z * 0.001);
+    for (let j = 0; j < ring; j++) {
+      const a = offset + j,
+        b = offset + ((j + 1) % ring);
+      indices.push(center, reverse ? b : a, reverse ? a : b);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(vertices, 3));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  const mesh = new THREE.Mesh(geo, material);
+  mesh.castShadow = !material.transparent;
+  mesh.receiveShadow = true;
+  parent.add(mesh);
+}
+function scoopShell() {
+  const profile = META.section.floor;
+  const [tip] = profile[0],
+    [join] = profile[1],
+    [throat] = profile[3],
+    [rear] = profile.at(-1);
+  const knee = tip + 30 * Math.cos((17.7 * Math.PI) / 180);
+  const pivot = -82;
+  // Quadratic blends keep the rails tangent at both ends of the funnel.
+  function bend(t, d) {
+    if (t <= -d) return 0;
+    return t >= d ? t : (t + d) ** 2 / (4 * d);
+  }
+  const width = (x) => 75 - (28 * (bend(x - knee, 7) - bend(x - throat, 7))) / (throat - knee);
+  function top(x) {
+    const i = profile.findIndex(([u], i) => i > 0 && u >= x);
+    const [a, b] = profile[i - 1],
+      [c, d] = profile[i];
+    return b + ((d - b) * (x - a)) / (c - a);
+  }
+  function roundInset(distance, r) {
+    return r - Math.sqrt(Math.max(0, r * r - Math.max(0, r - distance) ** 2));
+  }
+  const ramp = (x) => [0, top(x) - 2, width(x) - 0.85, 2, 1.35];
+  fairing(bodies.scoop, STYLE.lip(), tip, join, (x) => [
+    0,
+    top(x) - 0.1,
+    75 - roundInset(x - tip, 5),
+    0.1,
+    0.09,
+  ]);
+  fairing(bodies.scoop, STYLE.floor(), join, pivot, ramp);
+  fairing(bodies.trapdoor, STYLE.floor(), pivot, rear, ramp);
+  for (const sign of [-1, 1]) {
+    const center = (x) => sign * (width(x) + 1.4);
+    const round = (x) => roundInset(x - tip, 9) + roundInset(rear - x, 5);
+    fairing(bodies.scoop, STYLE.wall(), tip, rear, (x) => {
+      const low = Math.max(-22.8, top(x) - 4) + round(x);
+      const high = 21 - round(x);
+      return [center(x), (low + high) / 2, 1.4, (high - low) / 2, 1.3];
+    });
+    fairing(bodies.scoop, STYLE.dark(), tip + 1, rear, (x) => [center(x), 20 - round(x), 2, 2, 1.9]);
+    fairing(bodies.scoop, STYLE.alu2(), tip + 1, rear, (x) => [
+      center(x),
+      Math.max(-22.8, top(x) - 4) + round(x) + 1.2,
+      1.45,
+      1.25,
+      1.18,
+    ]);
+  }
+}
+scoopShell();
+
 const SKIP = new Set(["felt", "quill", "motor", "feed_motor", "rod"]);
 DATA.geoms.forEach((gm) => {
-  if (SKIP.has(gm.name)) return;
+  if (SKIP.has(gm.name) || /^(wall_|floor[0-9]|fixed_ramp$|lip$)/.test(gm.name)) return;
   if (/^c\d\d_g$/.test(gm.name)) return; // cards get textured meshes below
   const mesh = geomMesh(gm);
   if (!mesh) return;
@@ -681,12 +777,15 @@ function captionAt(t) {
 let t = Number(params.get("t") || 0);
 let playing = !params.has("t");
 let speed = Number(params.get("speed") || 0.25); // real time is too fast to follow: 0.25x by default
+let slowMotion = false;
 let live = false,
   restoreArm = true;
 let autoCam = params.get("cam") !== "free";
 let showLabels = params.get("labels") === "1";
 
 function syncButtons() {
+  $("slowmo").setAttribute("aria-pressed", String(slowMotion));
+  $("slowmo").querySelector("b").textContent = slowMotion ? "0,25×" : "1×";
   $("play").textContent = playing ? "❚❚" : "▶";
   $("auto").classList.toggle("on", autoCam && camMode === "steps");
   document
@@ -740,7 +839,7 @@ controls.addEventListener("start", () => {
 });
 addEventListener("keydown", (e) => {
   if (e.code === "Escape") live ? broadcast(false) : report(false);
-  if (e.code === "Space") {
+  if (e.code === "Space" && e.target !== $("slowmo")) {
     e.preventDefault();
     $("play").click();
   }
@@ -890,6 +989,7 @@ function broadcast(active) {
   document.body.classList.toggle("live", live);
   studio.visible = live;
   if (live) {
+    slowMotion = false;
     restoreArm = arm.visible;
     arm.visible = true;
     report(false);
@@ -904,6 +1004,10 @@ function broadcast(active) {
   syncButtons();
 }
 $("leave").onclick = $("lobby").onclick = () => broadcast(false);
+$("slowmo").onclick = () => {
+  slowMotion = !slowMotion;
+  syncButtons();
+};
 $("pause").onclick = () => $("play").click();
 $("replay").onclick = () => {
   seek(0);
@@ -1005,7 +1109,8 @@ function loop(now) {
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
   if (playing) {
-    t += dt * speed;
+    const rate = live ? (slowMotion ? 0.25 : 1) : speed;
+    t += dt * rate;
     if (t >= DURATION) {
       t = DURATION;
       playing = false;

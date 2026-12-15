@@ -670,3 +670,38 @@ footer {
     margin-top: -1.6em;
   }
 }
+#slowmo {
+  width: auto;
+  min-width: 10em;
+  padding: 0 0.85em;
+  font-size: 0.96em;
+  height: 2.35em;
+  white-space: nowrap;
+}
+#slowmo b {
+  margin-left: 0.4em;
+  font-variant-numeric: tabular-nums;
+}
+#slowmo[aria-pressed="true"] {
+  background: #ffd78e;
+  color: #271119;
+  border-color: #fff1cf;
+}
+@media (max-width: 620px) {
+  #slowmo {
+    min-width: 4.6em;
+    padding: 0 0.45em;
+  }
+  #slowmo span {
+    display: none;
+  }
+  #slowmo b {
+    margin: 0;
+  }
+  #lobby {
+    display: none;
+  }
+  #slowmo {
+    margin-left: auto;
+  }
+}

@@ -356,7 +356,7 @@ def build_cleanup(S, marks):
     S.set("scoop", 0.0, 0.25)
     S.set("roller", -150.0, 0.1)          # 1.65 m/s surface
     S.set("guide", -250.0, 0.1)           # 1.5 m/s
-    S.set("feeder", 215, 0.1)
+    S.set("feeder", 210, 0.1)
     S.go((start[0], start[1], start[2] + 0.02, 0.0), dur=0.25)
     S.go(start, dur=0.08)
     S.caption(t_c0, S.t, "7 · Faraş açılır", "Temizlik başlar: faraş 50°'den 0°'a iner, bıçak keçe tüyüne girer, üç silindir içeri döner.", 7)

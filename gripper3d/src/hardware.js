@@ -154,9 +154,6 @@ export function assembly(b, section) {
     shaft(sc, graphite, 0, s * 51, 0, 8, 9, "y");
     shaft(sc, orange, 0, s * 56, 0, 7, 2, "y");
     box(sc, alloy, -5, 48 * s, 0, 14, 5, 20, 2);
-    box(sc, graphite, -28, 48 * s, 20, 55, 4, 4, 1.9);
-    box(sc, graphite, -108, 76 * s, 20, 29, 4, 4, 1.9);
-    box(sc, graphite, -75, 62 * s, 20, 51, 4, 4, 1.9).rotation.z = -s * 0.61;
     for (const [x, y] of [
       [-117, 76],
       [-99, 76],
@@ -169,9 +166,11 @@ export function assembly(b, section) {
   // roller travels with the door, including its non-spinning bearing blocks.
   const gate = group(b.trapdoor);
   for (const s of [-1, 1]) {
-    shaft(gate, chrome, -82, 68 * s, -19, 3, 18, "y");
-    shaft(sc, graphite, -82, 70 * s, -19, 5, 7, "y");
-    box(sc, alloy, -82, 69 * s, -12, 8, 4, 19, 1.8);
+    // Recess the trunnion in the same radiused cheek that supports the guide.
+    shaft(gate, chrome, -82, 67.5 * s, -19, 2.8, 10.5, "y");
+    box(sc, alloy, -82, 69 * s, -13.6, 10, 8, 20.8, 4);
+    shaft(sc, graphite, -82, 72.85 * s, -19, 3.25, 0.5, "y");
+    shaft(sc, chrome, -82, 73.1 * s, -19, 2.25, 0.25, "y", 6);
     box(gate, graphite, -56, 49 * s, -15, 14, 4, 8, 1.8);
   }
   box(sc, graphite, -82, 84, -19, 21, 21, 15, 3);
@@ -191,22 +190,25 @@ export function assembly(b, section) {
     const [x, z] = section[name];
     mount.name = name + "Bearing";
     carriers.push({ mount, body: b[name] });
-    shaft(spin, chrome, 0, 0, 0, 2.8, width * 2 + 8, "y");
+    shaft(spin, chrome, 0, 0, 0, 2.8, width * 2 + 7, "y");
     for (const s of [-1, 1]) {
       const y = s * width;
       shaft(mount, alloy, 0, y, 0, r, 8, "y");
-      shaft(mount, graphite, 0, y + 4 * s, 0, r * 0.78, 2, "y");
-      shaft(spin, brass, 0, y + 5 * s, 0, 2.5, 1.5, "y", 6);
+      shaft(mount, graphite, 0, y + 3.65 * s, 0, r * 0.78, 0.9, "y");
+      shaft(spin, brass, 0, y + 4 * s, 0, 2.25, 0.42, "y", 6);
       if (name !== "feeder") {
         box(sc, graphite, x - 1, y, z + 5, 2 * r + 3, 4, 2 * r + 12, 2);
         box(sc, alloy, x - 1, y, z + 13, 2 * r + 4, 7, 4);
         shaft(sc, chrome, x - 2, y, z + 10, 1.7, 10);
       }
     }
-    const length = name === "roller" ? 26 : 17;
-    shaft(mount, graphite, 0, drive * (width + 5 + length / 2), 0, r + 2, length, "y");
-    shaft(mount, orange, 0, drive * (width + length + 2), 0, r + 2.1, 2, "y");
-    shaft(mount, alloy, 0, drive * (width + length + 5), 0, r, 1, "y");
+    const length = { roller: 22, guide: 15, feeder: 10 }[name];
+    const end = width + 4 + length;
+    shaft(mount, graphite, 0, drive * (end - length / 2), 0, r + 2, length, "y");
+    shaft(mount, orange, 0, drive * (end - 0.6), 0, r + 2.03, 1.2, "y");
+    const cap = part(mount, new T.SphereGeometry((r + 2) * 0.001, 32, 16), graphite, 0, drive * end, 0);
+    cap.scale.y = 0.32;
+    shaft(mount, alloy, 0, drive * (end + (r + 2) * 0.31), 0, r * 0.52, 0.35, "y");
     batch(mount);
     batch(spin);
   }

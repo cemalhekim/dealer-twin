@@ -256,12 +256,19 @@ def build_mjcf() -> str:
             # Split the inclined floor at the pivot. Only the downstream part opens.
             split = (GATE[0]-x0)/math.cos(a)
             xm, zm = GATE[0], z0+split*math.sin(a)
-            floor_geoms.append(_box("fixed_ramp", ((x0+xm)/2+math.sin(a)*ft_/2,0,(z0+zm)/2-math.cos(a)*ft_/2),
-                                    (split/2,.074,ft_/2),"0.82 0.55 0.18 1","scoopc",f'quat="{_f(_qy(-a))}" mass=".009"'))
-            x0,z0,length=xm,zm,length-split
-        hw = max(half_width(s0), half_width(s1)) - 0.001
-        hx = length / 2 + (0.0012 if 1 < k < len(PROFILE) - 1 else 0.0)   # overlap closes the joints
-        verts = " ".join(f"{sx_ * hx:.6f} {sy_ * hw:.6f} {sz_ * ft_ / 2:.6f}" for sx_ in (-1, 1) for sy_ in (-1, 1) for sz_ in (-1, 1))
+            # Match both ramp halves to the narrowing guide, including the hinge seam.
+            knee = SCOOP["funnel"][0] - s0
+            edges = [(0., half_width(s0)), (knee, half_width(s0)), (split, half_width(s0+split))]
+            fixed = " ".join(f"{u-split/2:.7f} {side*(width-.001):.7f} {z:.6f}"
+                             for u, width in edges for side in (-1, 1) for z in (-ft_/2, ft_/2))
+            meshes.append(f'<mesh name="fixed_m" vertex="{fixed}"/>')
+            center = ((x0+xm)/2+math.sin(a)*ft_/2, 0, (z0+zm)/2-math.cos(a)*ft_/2)
+            floor_geoms.append(f'<geom name="fixed_ramp" type="mesh" mesh="fixed_m" pos="{_f(center)}" '
+                               f'quat="{_f(_qy(-a))}" class="scoopc" mass=".009"/>')
+            x0, z0, length, s0 = xm, zm, length-split, s0+split
+        hx = length / 2 + (0.0012 if 1 < k < len(PROFILE) - 1 else 0.0)
+        verts = " ".join(f"{x:.6f} {side*(half_width(s)-.001):.6f} {z:.6f}"
+                         for x, s in ((-hx,s0),(hx,s1)) for side in (-1,1) for z in (-ft_/2,ft_/2))
         meshes.append(f'<mesh name="floor{k}_m" vertex="{verts}"/>')
         nx, nz = -math.sin(a), math.cos(a)
         cx, cz = (x0 + x1) / 2 - nx * ft_ / 2, (z0 + z1) / 2 - nz * ft_ / 2
@@ -284,7 +291,7 @@ def build_mjcf() -> str:
         hm, hs = SCOOP["mouth"] / 2 + 0.001, SCOOP["seat_w"] / 2 + 0.001
         # Radiused entry and throat tangent to the inner contact faces.
         # Trim the flat guides so no square end protrudes past either radius.
-        radius = .003
+        radius = .005
         x_in = lx0 + radius
         slope = (hm - hs) / (xb - xa)
         theta = math.atan(slope)
@@ -299,9 +306,14 @@ def build_mjcf() -> str:
         end = x_out - (radius-.001)*math.sin(theta)
         mid = (xa+end)/2
         ln = (end-xa)/math.cos(theta)
-        walls.append(_box(f"wall_{sg}1", (mid, side*(hm-slope*(mid-xa)), (za-.008+z_hi)/2),
-                          (ln/2,.001,(z_hi-za+.008)/2), col,"scoopc",
-                          f'quat="{_f(_qz(-side*theta))}" mass="0.005"'))
+        # Follow the ramp underside instead of leaving a square projecting corner.
+        guide = " ".join(f"{x:.6f} {y:.6f} {z:.6f}"
+                         for x, low in ((-ln/2, z_lo0), (ln/2, zb-.004))
+                         for y in (-.001,.001) for z in (low,z_hi))
+        meshes.append(f'<mesh name="funnel_{sg}" vertex="{guide}"/>')
+        walls.append(f'<geom name="wall_{sg}1" type="mesh" mesh="funnel_{sg}" '
+                     f'pos="{mid} {side*(hm-slope*(mid-xa))} 0" quat="{_f(_qz(-side*theta))}" '
+                     f'rgba="{col}" class="scoopc" mass=".005"/>')
         walls.append(_box(f"wall_{sg}2", ((x_out+BACK_X)/2, side*hs, (zb-.008+z_hi)/2),
                           ((BACK_X-x_out)/2,.001,(z_hi-zb+.008)/2), col,"scoopc",'mass="0.004"'))
     # Spring pressure during pickup. A unilateral actuator lifts the plate for discharge.
