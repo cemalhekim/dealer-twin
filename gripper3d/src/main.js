@@ -83,23 +83,23 @@ function cardFace(label) {
     g.strokeRect(6, 6, w - 12, h - 12);
     g.fillStyle = RED.has(suit) ? "#c8102e" : "#111";
     g.textAlign = "center";
-    g.font = "bold 40px Georgia, serif";
-    g.fillText(rank, 32, 49);
-    g.font = "35px Georgia, serif";
-    g.fillText(suit, 32, 83);
-    g.save();
-    g.translate(w - 32, h - 49);
-    g.rotate(Math.PI);
-    g.font = "bold 40px Georgia, serif";
-    g.fillText(rank, 0, 0);
-    g.font = "35px Georgia, serif";
-    g.fillText(suit, 0, 34);
-    g.restore();
+    for (let i = 0; i < 2; i++) {
+      g.save();
+      if (i) {
+        g.translate(w, h);
+        g.rotate(Math.PI);
+      }
+      g.font = "900 84px Helvetica";
+      g.fillText(rank, 49, 80, 86);
+      g.font = "bold 60px Georgia";
+      g.fillText(suit, 49, 133);
+      g.restore();
+    }
     const n = Number(rank);
     if (n >= 2 && n <= 10) {
       const rows = n <= 3 ? n : n <= 5 ? 2 : n <= 8 ? 3 : 4;
-      const xs = n <= 3 ? [128] : [79, 177];
-      g.font = "49px Georgia, serif";
+      const xs = n <= 3 ? [128] : [106, 150];
+      g.font = "48px Georgia, serif";
       function pip(x, y) {
         g.save();
         g.translate(x, y);
@@ -107,7 +107,7 @@ function cardFace(label) {
         g.fillText(suit, 0, 16);
         g.restore();
       }
-      for (const x of xs) for (let i = 0; i < rows; i++) pip(x, 72 + (i * 214) / (rows - 1));
+      for (const x of xs) for (let i = 0; i < rows; i++) pip(x, 65 + (i * 228) / (rows - 1));
       if (n === 5 || n === 9) pip(128, 179);
       if (n === 7 || n === 8 || n === 10) pip(128, 115);
       if (n === 8 || n === 10) pip(128, 243);
@@ -120,7 +120,7 @@ function cardFace(label) {
 const cardBack = canvasTex(256, 358, (g, w, h) => {
   g.fillStyle = "#fbfaf6";
   g.fillRect(0, 0, w, h);
-  g.fillStyle = "#1d3f8f";
+  g.fillStyle = "#ab1534";
   g.fillRect(14, 14, w - 28, h - 28);
   g.save();
   g.beginPath();
@@ -156,10 +156,10 @@ const cardBack = canvasTex(256, 358, (g, w, h) => {
   }
 });
 const cardEdge = new THREE.MeshStandardMaterial({ color: 0xf2efe6, roughness: 0.6 });
-const backMat = new THREE.MeshStandardMaterial({ map: cardBack, roughness: 0.45 });
+const backMat = new THREE.MeshBasicMaterial({ map: cardBack, toneMapped: false });
 
 const feltTex = canvasTex(1024, 1024, (g, w, h) => {
-  g.fillStyle = "#06433e";
+  g.fillStyle = "#490320";
   g.fillRect(0, 0, w, h);
   const img = g.getImageData(0, 0, w, h);
   for (let i = 0; i < img.data.length; i += 4) {
@@ -204,7 +204,7 @@ function buildTable() {
   // padded rail
   const rail = new THREE.Mesh(
     new THREE.TorusGeometry(R + 0.03, 0.04, 20, 120, Math.PI),
-    new THREE.MeshStandardMaterial({ color: 0x18202b, roughness: 0.55 }),
+    new THREE.MeshStandardMaterial({ color: 0xd3af90, roughness: 0.55 }),
   );
   rail.position.set(0, -0.12, 0.0);
   rail.castShadow = rail.receiveShadow = true;
@@ -223,53 +223,60 @@ function buildTable() {
   // dealer-side apron
   const apron = new THREE.Mesh(
     new THREE.BoxGeometry(2 * R + 0.14, 0.08, 0.06),
-    new THREE.MeshStandardMaterial({ color: 0x18202b, roughness: 0.6 }),
+    new THREE.MeshStandardMaterial({ color: 0xd3af90, roughness: 0.6 }),
   );
   apron.position.set(0, -0.16, -0.033);
   g.add(apron);
-  // betting spots S1..S7 (radius 0.62 around the dealer origin)
-  const ringMat = new THREE.MeshStandardMaterial({
-    color: 0xd9bf84,
-    roughness: 0.74,
-    transparent: true,
-    opacity: 0.66,
-    depthWrite: false,
-    polygonOffset: true,
-    polygonOffsetFactor: -1,
+  const print = canvasTex(4096, 2048, (ctx, w, h) => {
+    ctx.translate(w / 2, 0);
+    ctx.scale(2048, 2048);
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    function arc(str, r, angle, size, color, weight = 500) {
+      ctx.fillStyle = color;
+      ctx.font = weight + " " + size + "px Helvetica";
+      Array.from(str).forEach((ch, i) => {
+        ctx.save();
+        ctx.rotate(angle * (0.5 - i / (str.length - 1)));
+        ctx.fillText(ch, 0, r);
+        ctx.restore();
+      });
+    }
+    const gold = "#ffbb65",
+      white = "#ffe9de";
+    arc("BLACKJACK PAYS 3 TO 2", 0.485, 1.23, 0.032, white, 650);
+    arc("Dealer must draw to 16 and stand on all 17’s", 0.522, 1.23, 0.019, white);
+    arc("♦   INSURANCE PAYS 2 TO 1   ♦", 0.56, 1.19, 0.021, gold, 700);
+    ctx.strokeStyle = "#de9166";
+    ctx.lineWidth = 0.0011;
+    for (const r of [0.54, 0.577]) {
+      ctx.beginPath();
+      ctx.arc(0, 0, r, Math.PI / 2 - 0.65, Math.PI / 2 + 0.65);
+      ctx.stroke();
+    }
+    for (let i = -3; i <= 3; i++) {
+      ctx.save();
+      ctx.rotate((i * 23 * Math.PI) / 180);
+      ctx.translate(0, 0.745);
+      ctx.strokeStyle = "#d99599";
+      ctx.beginPath();
+      ctx.arc(0, 0, 0.048, 0, 2 * Math.PI);
+      ctx.stroke();
+      arc("BET BEHIND", 0.063, 1.5, 0.012, white);
+      ctx.fillStyle = gold;
+      ctx.font = "600 .012px Helvetica";
+      ctx.fillText("PP", -0.063, 0);
+      ctx.fillText("21+3", 0.071, 0);
+      ctx.restore();
+    }
   });
-  [-69, -46, -23, 0, 23, 46, 69].forEach((deg, i) => {
-    const th = (deg * Math.PI) / 180;
-    const ring = new THREE.Mesh(new THREE.RingGeometry(0.0685, 0.0705, 64), ringMat);
-    ring.position.set(Math.sin(th) * 0.64, Math.cos(th) * 0.64, 0.00003);
-    g.add(ring);
-    const inner = new THREE.Mesh(new THREE.RingGeometry(0.064, 0.0646, 96), ringMat);
-    inner.position.copy(ring.position);
-    g.add(inner);
-    const mark = canvasTex(128, 64, (ctx) => {
-      ctx.fillStyle = "#dfce9e";
-      ctx.textAlign = "center";
-      ctx.font = "500 46px Helvetica";
-      ctx.fillText(`S${i + 1}`, 64, 50);
-    });
-    const text = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.046, 0.023),
-      new THREE.MeshBasicMaterial({ map: mark, transparent: true, opacity: 0.85, depthWrite: false }),
-    );
-    text.position.set(Math.sin(th) * 0.735, Math.cos(th) * 0.735, 0.00004);
-    text.rotation.z = Math.PI - th;
-    g.add(text);
-  });
-  // Printed trim around the betting arc, inset from the cushion.
-  for (const r of [0.779, 0.785]) {
-    const band = new THREE.Mesh(new THREE.RingGeometry(r, r + 0.0014, 160, 1, 0.21, Math.PI - 0.42), ringMat);
-    band.position.z = 0.00003;
-    g.add(band);
-  }
-  // dealer's card zone
-  const zone = new THREE.Mesh(new THREE.RingGeometry(0.155, 0.158, 64, 1, 0, Math.PI * 2), ringMat);
-  zone.position.set(0.04, 0.42, 0.00003);
-  zone.scale.set(1, 0.42, 1);
-  g.add(zone);
+  const ink = new THREE.Mesh(
+    new THREE.PlaneGeometry(2, 1),
+    new THREE.MeshBasicMaterial({ map: print, transparent: true, depthWrite: false, opacity: 0.9 }),
+  );
+  ink.rotation.z = Math.PI;
+  ink.position.set(0, 0.5, 0.00004);
+  g.add(ink);
   // Soft contact falloff around the floor mounts, beneath the cast shadows.
   const shade = canvasTex(128, 128, (ctx) => {
     const fade = ctx.createRadialGradient(64, 64, 15, 64, 64, 64);
@@ -280,8 +287,8 @@ function buildTable() {
   });
   for (const [x, y, w, h] of [
     [0, -0.055, 0.29, 0.25],
-    [0, 0.25, 0.49, 0.21],
-    [0.45, -0.04, 0.23, 0.25],
+    [-0.39, 0.135, 0.29, 0.16],
+    [0.45, 0.035, 0.23, 0.25],
   ]) {
     const shadow = new THREE.Mesh(
       new THREE.PlaneGeometry(w, h),
@@ -322,25 +329,30 @@ const STYLE = {
   roller: () => mat("roller", () => std(0xffffff, { map: rollerTex, roughness: 0.9 })),
   feeder: () => mat("feeder", () => std(0x263344, { roughness: 0.6 })),
   shoe: () => mat("shoe", () => std(0x2b2f36, { roughness: 0.35, metalness: 0.2 })),
-  bin: () => mat("bin", () => std(0x27323c, { roughness: 0.31, metalness: 0.55 })),
 };
 
 function styleFor(name) {
-  if (name.endsWith("_stack")) return null; // drawn as card stacks below
+  if (name === "bin_floor") return std(0x65727a, { roughness: 0.65 });
+  if (name.startsWith("bin_") || (name.startsWith("cass") && name.includes("_wall_")))
+    return mat("acrylic", () =>
+      std(0xc9f0ff, { opacity: 0.19, transparent: true, depthWrite: false, roughness: 0.08 }),
+    );
+  if (name.endsWith("_stack")) return cardEdge; // drawn as card stacks below
   if (name.startsWith("cass") || name === "rail") return STYLE.shoe();
-  if (name.startsWith("bin_")) return STYLE.bin();
+
   if (name === "coil") return STYLE.coil();
   if (name === "rod") return STYLE.rod();
   if (name === "pad_g") return STYLE.pad();
   if (name === "hood") return mat("hood", () => std(0x15171b, { roughness: 0.6 }));
   if (name.startsWith("finger")) return STYLE.finger();
+  if (name.endsWith("_nose") || name.endsWith("_throat")) return STYLE.lip();
   if (name.startsWith("wall_")) return STYLE.wall();
   if (name.startsWith("floor") || name === "back") return STYLE.floor();
   if (name.startsWith("presser")) return STYLE.presser();
   if (name === "roller_g" || name === "guide_g") return STYLE.roller();
   if (name === "feeder_g") return STYLE.feeder();
   if (["flange", "bracket_l", "bracket_r", "flip_bracket", "feed_rail"].includes(name)) return STYLE.alu();
-  if (name === "manifold") return STYLE.alu2();
+  if (name === "fixed_ramp") return STYLE.floor();
   if (["servo", "servo_f", "motor", "feed_motor", "horn"].includes(name)) return STYLE.dark();
   return STYLE[name] ? STYLE[name]() : std(0x888888);
 }
@@ -364,7 +376,14 @@ function geomMesh(gm) {
     mesh.position.y = -0.009;
   }
   mesh.quaternion.set(gm.quat[1], gm.quat[2], gm.quat[3], gm.quat[0]);
-  mesh.castShadow = true;
+  if (m === MAT.acrylic) {
+    const edges = new THREE.LineSegments(
+      new THREE.EdgesGeometry(new THREE.BoxGeometry(2 * a, 2 * b, 2 * c)),
+      new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.58 }),
+    );
+    mesh.add(edges);
+  }
+  mesh.castShadow = !m.transparent;
   mesh.receiveShadow = true;
   mesh.name = gm.name;
   return mesh;
@@ -447,9 +466,9 @@ DATA.geoms
   .forEach((gm) => {
     const [a, b, c] = gm.size;
     const body = gm.body;
-    const faceMat = new THREE.MeshStandardMaterial({
+    const faceMat = new THREE.MeshBasicMaterial({
       map: cardFace(CARD_LABEL[body] || "2♥"),
-      roughness: 0.45,
+      toneMapped: false,
     });
     const mesh = new THREE.Mesh(cardBlank(a, b, c), [faceMat, backMat, cardEdge]);
     mesh.castShadow = mesh.receiveShadow = true;
@@ -457,51 +476,12 @@ DATA.geoms
     printedCards.push({ mesh, faceMat, i: META.cards.indexOf(body) });
   });
 
-// Two dark, shuttered cassettes. Only the card being presented is rendered.
-// The shutter and the internal orientation stage are illustrative, outside MuJoCo.
-const shutters = [];
-for (const dx of [0, 0.105]) {
-  const cover = new THREE.Group();
-  cover.position.set(dx, 0, 0.053);
-  bodies.carriage.add(cover);
-  for (const s of [-1, 1]) {
-    const rail = new THREE.Mesh(new RoundedBoxGeometry(0.006, 0.104, 0.007, 2, 0.001), STYLE.alu2());
-    rail.position.set(s * 0.036, 0, -0.0005);
-    cover.add(rail);
-    const leaf = new THREE.Mesh(new THREE.BoxGeometry(0.0335, 0.096, 0.002), STYLE.dark());
-    leaf.receiveShadow = true;
-    cover.add(leaf);
-    shutters.push({ leaf, s, dx });
-    const edge = new THREE.Mesh(new THREE.BoxGeometry(0.001, 0.084, 0.0004), std(0xda762a));
-    edge.position.set(-s * 0.015, 0, 0.00115);
-    leaf.add(edge);
-  }
-  for (const s of [-1, 1]) {
-    const cap = new THREE.Mesh(new RoundedBoxGeometry(0.07, 0.006, 0.005, 2, 0.001), STYLE.dark());
-    cap.position.set(0, 0.049 * s, -0.001);
-    cover.add(cap);
-  }
-}
+const reserve = new THREE.Mesh(new THREE.PlaneGeometry(0.063, 0.088), backMat);
+reserve.position.set(META.shoe.pitch, 0, META.shoe.stack_top + 0.00005);
+bodies.carriage.add(reserve);
 function presentCards(t) {
-  let open = 0;
-  for (const { mesh, faceMat, i } of printedCards) {
-    const dt = t - ROUND.picks[i];
-    mesh.visible = dt >= -0.025;
-    // Keep the hidden value out of every viewing angle, even under the felt
-    // and after scrubbing backwards from the end of the hand.
-    mesh.material[0] = (i === HOLE ? t >= ROUND.turn : dt >= -0.025) ? faceMat : backMat;
-    if (dt >= -0.08 && dt <= 0.075)
-      open = Math.max(
-        open,
-        THREE.MathUtils.smoothstep(dt, -0.08, -0.025) * (1 - THREE.MathUtils.smoothstep(dt, 0.046, 0.075)),
-      );
-  }
-  for (const { leaf, s, dx } of shutters) {
-    const k = dx ? 0 : open;
-    leaf.scale.x = 1 - k;
-    leaf.visible = k < 0.999;
-    leaf.position.x = s * 0.01675 * (1 + k);
-  }
+  for (const { mesh, faceMat, i } of printedCards)
+    mesh.material[0] = t >= (i === HOLE ? ROUND.turn : ROUND.picks[i]) ? faceMat : backMat;
 }
 let padGlow;
 {
@@ -553,10 +533,11 @@ label(bodies.scoop, "Köpük giriş silindiri", [-0.11, 0.085, 0.003], "", "roll
 label(bodies.scoop, "Bastırma silindiri", [-0.077, -0.07, 0.012], "", "guide");
 label(bodies.scoop, "Alt besleme silindiri", [-0.054, 0.06, -0.02], "", "feeder");
 label(bodies.presser, "Baskı plakası", [0, -0.06, 0.01], "", "presser");
+label(bodies.trapdoor, "Servo alt kapak", [-0.04, 0, -0.02], "accent", "gate");
 label(bodies.scoop, "Oturak + arka duvar", [-0.02, 0.06, -0.01], "", "seat");
 label(bodies.carriage, "Kaset A", [0, -0.07, 0.05], "", "shoe");
-label(bodies.carriage, "Kaset B", [0.105, -0.07, 0.05], "", "shoe");
-label(world, "Atık kutusu", [0.45, -0.05, 0.1], "", "bin");
+label(bodies.carriage, "Kaset B", [META.shoe.pitch, -0.07, 0.05], "", "shoe");
+label(world, "Atık kutusu", [...META.bin.pos, 0.1], "", "bin");
 label(bodies.c16, "Kapalı kart", [0, -0.05, 0.005], "card", "hole");
 label(bodies.c08, "Açık kart", [0, -0.05, 0.005], "card", "up");
 const vacTag = label(bodies.pad, "VAKUM −20 kPa", [0, 0.05, 0.0], "vac", "vac");
@@ -572,7 +553,7 @@ const STEP_LABELS = [
   ["lip", "roller", "presser", "hole", "up"], // 5 middle pass
   ["scoop", "seat"], // 6 to the arc
   ["lip", "roller", "guide", "feeder", "presser"], // 7 sweep
-  ["bin", "roller", "presser"], // 8 dump
+  ["bin", "gate", "presser"], // 8 dump
   ["shoe"], // 9 shoe change
 ];
 function updateLabels(k) {
@@ -655,7 +636,10 @@ function instruments(c, t) {
   $("i-flip").textContent = `${Math.round((c.flip * 180) / Math.PI)}°`;
   $("i-clamp").textContent = c.clamp > 0.5 ? "kart tutuyor" : "boş";
   $("i-clamp").className = c.clamp > 0.5 ? "on" : "";
-  $("i-scoop").textContent = `${((c.scoop * 180) / Math.PI).toFixed(0)}°`;
+  const dumping = t >= ROUND.gate_open - 0.25 && t <= ROUND.dump;
+  $("scoop-mode").textContent = dumping ? "Alt kapak" : "Faraş açısı";
+  const angle = dumping ? bodies.scoop.quaternion.angleTo(bodies.trapdoor.quaternion) : c.scoop;
+  $("i-scoop").textContent = `${Math.round((angle * 180) / Math.PI)}°`;
   $("i-roll").textContent = `${Math.round((Math.abs(c.roller) * 60) / (2 * Math.PI))} dev/dk`;
   $("i-time").textContent = `${t.toFixed(2)} s`;
 }
@@ -680,6 +664,8 @@ function captionAt(t) {
 let t = Number(params.get("t") || 0);
 let playing = !params.has("t");
 let speed = Number(params.get("speed") || 0.25); // real time is too fast to follow: 0.25x by default
+let live = false,
+  restoreArm = true;
 let autoCam = params.get("cam") !== "free";
 let showLabels = params.get("labels") === "1";
 
@@ -723,6 +709,7 @@ $("armt").onclick = (e) => {
 };
 document.querySelectorAll("[data-view]").forEach((b) => {
   b.onclick = () => {
+    if (b.dataset.view === "oyuncu") return broadcast(true);
     autoCam = false;
     syncButtons();
     viewPreset(b.dataset.view);
@@ -735,7 +722,7 @@ controls.addEventListener("start", () => {
   syncButtons();
 });
 addEventListener("keydown", (e) => {
-  if (e.code === "Escape") report(false);
+  if (e.code === "Escape") live ? broadcast(false) : report(false);
   if (e.code === "Space") {
     e.preventDefault();
     $("play").click();
@@ -771,10 +758,6 @@ const VIEWS = {
     [0, 0.35, 2.0],
     [0, 0.36, 0.0],
   ],
-  oyuncu: [
-    [0.0, 1.35, 0.55],
-    [0.05, 0.35, 0.03],
-  ],
 };
 function viewPreset(name) {
   if (name === "arac") {
@@ -805,8 +788,8 @@ const SHOTS = [
   { follow: "lip", ahead: 0.26, side: 0.24, up: 0.135 },
   { follow: "scoop", off: [-0.23, 0.57, 0.31] },
   { follow: "lip", ahead: 0.26, side: 0.19, up: 0.14 },
-  { at: [0.45, -0.05, 0.145], off: [0.405, -0.389, 0.207] },
-  { at: [0, 0.25, 0.07], off: [0.33, -0.36, 0.213] },
+  { at: [...META.bin.pos, 0.106], off: [-0.46, 0.148, 0.097] },
+  { at: [...META.shoe.pos, 0.07], off: [-0.22, 0.42, 0.235] },
 ];
 let camMode = "steps";
 const LIP = META.section.floor[0].map((v) => v / 1000); // lip in the scoop frame (x, z)
@@ -847,7 +830,92 @@ function shotGoal(k) {
   camGoal.pos.copy(P(at[0] + s.off[0], at[1] + s.off[1], at[2] + s.off[2]));
 }
 
+const studio = new THREE.Group();
+world.add(studio);
+studio.visible = false;
+const lacquer = std(0x371621),
+  brass = std(0xac6537, { metalness: 0.7 }),
+  light = std(0xffb874, { emissive: 0xff8d42, emissiveIntensity: 0.75 });
+function panel(x, y, z, w, d, h, m) {
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, d, h), m);
+  mesh.position.set(x, y, z);
+  studio.add(mesh);
+}
+panel(0, -0.73, 0.14, 9, 0.06, 6, lacquer);
+panel(0, -0.12, -0.22, 2, 0.08, 0.36, std(0x201118));
+for (let i = -6; i <= 6; i++) {
+  const x = 0.53 * i;
+  panel(x, -0.668, 0.3, 0.49, 0.06, 3, std(i % 2 ? 0x2a121d : 0x160d17));
+  for (const side of [-1, 1]) {
+    panel(x + side * 0.231, -0.61, 0.3, 0.014, 0.07, 3, brass);
+    panel(x + side * 0.213, -0.628, 0.3, 0.003, 0.008, 3, light);
+  }
+  if (i % 2)
+    for (const z of [-0.11, 0.45, 1.01]) {
+      for (const [r, m] of [
+        [0.205, brass],
+        [0.18, light],
+        [0.166, brass],
+        [0.076, brass],
+      ]) {
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(r, r === 0.18 ? 0.004 : 0.012, 10, 8), m);
+        ring.rotation.set(Math.PI / 2, 0, Math.PI / 8);
+        ring.position.set(x, -0.6, z);
+        studio.add(ring);
+      }
+      const glow = new THREE.PointLight(0xff7536, 0.08, 0.6);
+      glow.position.set(x, -0.47, z);
+      if (Math.abs(i) === 1) studio.add(glow);
+    }
+}
+function broadcast(active) {
+  live = active;
+  document.body.classList.toggle("live", live);
+  studio.visible = live;
+  if (live) {
+    restoreArm = arm.visible;
+    arm.visible = true;
+    report(false);
+  } else {
+    arm.visible = restoreArm;
+    autoCam = true;
+    camMode = "steps";
+    snapCam = true;
+  }
+  controls.enabled = !live;
+  resize();
+  syncButtons();
+}
+$("leave").onclick = $("lobby").onclick = () => broadcast(false);
+$("pause").onclick = () => $("play").click();
+$("replay").onclick = () => {
+  seek(0);
+  playing = true;
+  syncButtons();
+};
+$("wide").onclick = () =>
+  document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+function updateLive(t) {
+  $("elapsed").textContent = new Date(t * 1000).toISOString().slice(14, 19);
+  $("pause").textContent = playing ? "Ⅱ" : "▶";
+}
 function updateCamera(k, dt) {
+  if (live) {
+    updateLive(t);
+    const target = P(0, 0.35, 0.23);
+    camera.position
+      .copy(P(0, 2.13, 1.18))
+      .sub(target)
+      .multiplyScalar(Math.max(0.93, 1.48 / camera.aspect))
+      .add(target);
+    controls.target.copy(target);
+    camera.lookAt(target);
+    camera.updateMatrixWorld();
+    const dealer = P(0.04, 0.31, 0.035).project(camera);
+    $("liveHouse").style.left = (1 + dealer.x) * 50 + "%";
+    $("liveHouse").style.top = (1 - dealer.y) * 50 + "%";
+    return;
+  }
   if (autoCam) {
     shotGoal(k);
     // Compose from the recorded pose, independent of frame rate, speed and seek history.
@@ -858,21 +926,28 @@ function updateCamera(k, dt) {
     }
     if (camMode === "steps" && k === 10) {
       // Pan up from the run-out to the bin without losing the low scoop.
-      const tip = META.marks.dump_tilt;
-      const w = 1 - THREE.MathUtils.smoothstep(t, tip - 0.47, tip);
+      const tip = META.marks.gate_open;
+      const w = 1 - THREE.MathUtils.smoothstep(t, tip - 0.75, tip - 0.12);
       camGoal.look.add(P(0.14 * w, -0.12 * w, -0.055 * w));
-      camGoal.pos.add(P(0.24 * w, -0.22 * w, -0.005 * w));
+      camGoal.pos.add(P(0.06 * w, -0.25 * w, -0.005 * w));
     }
     const wide = k === 0 && camMode === "steps";
-    if (wide && t >= 1.55 && t < 3.12) {
+    if (wide && t >= ROUND.picks[1] - 0.08 && t < META.flips[1][1]) {
+      const travel = THREE.MathUtils.smoothstep(t, ROUND.picks[1] + 0.125, ROUND.picks[1] + 0.24);
+      const { x, y } = bodies.pad.position;
+      camGoal.look.copy(P(-0.332, 0.135, 0.065)).lerp(P(x, y, bodies.tool.position.z - 0.053), travel);
+      camGoal.pos
+        .copy(P(-0.19, 0.414, 0.178))
+        .lerp(P(x + 0.25, y + 0.125, bodies.tool.position.z + 0.018), travel);
+    } else if (wide && t >= META.flips[1][1] && t < META.release[2]) {
       // Keep the vacuum pad and release point in view during the first round.
       const { x, y, z } = bodies.pad.position;
       camGoal.look.copy(P(x, y, z + 0.035));
       camGoal.pos.copy(P(x + 0.28, y + 0.45, z + 0.175));
-    } else if (wide && t >= 4.75 && t < 6.35) {
+    } else if (wide && t >= META.release[3] && t < META.release[6]) {
       camGoal.look.copy(P(-0.24, 0.39, 0.065));
       camGoal.pos.copy(P(-0.55, 1.22, 0.81));
-    } else if (wide && t >= 6.35) {
+    } else if (wide && t >= META.release[6] && t < META.release[7]) {
       camGoal.look.copy(P(0.2, 0.39, 0.06));
       camGoal.pos.copy(P(0.54, 1.22, 0.86));
     }
@@ -903,6 +978,7 @@ function resize() {
 }
 addEventListener("resize", resize);
 resize();
+if ((params.get("cam") ?? document.body.dataset.camera) === "player") broadcast(true);
 syncButtons();
 
 let last = performance.now();
@@ -945,7 +1021,7 @@ function showRound(t, k) {
   const show = k < 6;
   $("round").hidden = !show;
   $("inst").hidden = show;
-  if (!show) return;
+
   const count = META.release.filter((time) => time <= t).length;
   const decisions = ROUND.decisions.filter((a) => a.t <= t);
   const turned = t >= ROUND.reveal,
@@ -977,7 +1053,28 @@ function showRound(t, k) {
     }
     return n || "–";
   }
+  const mySeat = 2,
+    base = 5;
+  const money = (n) => "£" + n.toFixed(2);
+  const bet =
+    settled || betting
+      ? 0
+      : base * (decisions.some((a) => a.seat === mySeat && a.action === "double") ? 2 : 1);
+  const net = settled ? ROUND.results[mySeat].net * base : 0;
+  $("net").textContent = (net > 0 ? "+" : "") + money(net);
+  $("wallet").textContent = money(249.11 + net - bet);
+  $("stake").textContent = money(bet);
+  $("liveSeats").innerHTML = ["Mila", "Alex", "Sen", "Shifty", "Lorenzo", "Ada", "Nico"]
+    .map((name, i) => {
+      const active = k === 2 && decisions.at(-1)?.seat === i;
+      const move = decisions.filter((a) => a.seat === i).at(-1)?.action;
+      const detail = settled ? ROUND.results[i].result : moves[move] || "";
+      return `<div class="${active ? "acting" : ""} ${i === mySeat ? "mine" : ""}" style="left:${50 + (3 - i) * 11}%;bottom:${1.5 + Math.pow(Math.abs(i - 3), 2) * 1.6}%"><i>${points(seats[i]) === "–" ? "♙" : points(seats[i])}</i><b>${name}</b><small>${detail}</small></div>`;
+    })
+    .join("");
   const dealer = seats[7];
+  $("liveHouse").textContent =
+    dealer.length && show ? "Krupiye  ·  " + points(dealer) + (dealer.includes(null) ? " + ?" : "") : "";
   const tiles = dealer
     .map((c) =>
       c

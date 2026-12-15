@@ -504,3 +504,169 @@ footer {
     display: none;
   }
 }
+#broadcast,
+.live #app > :is(header, aside, footer),
+.live main > :not(#view, #broadcast),
+.live .labels {
+  display: none !important;
+}
+.live #app {
+  display: block;
+}
+.live main {
+  position: fixed;
+  inset: 0;
+  background: #1a0b10;
+}
+.live #broadcast {
+  display: block !important;
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  color: white;
+  background: linear-gradient(#0009, transparent 16%, transparent 78%, #070004ae);
+  font-size: clamp(11px, 1vw, 17px);
+  text-shadow: 0 1px 5px #000;
+}
+.liveTop {
+  position: absolute;
+  top: 1em;
+  left: 1em;
+  right: 1em;
+  display: flex;
+  align-items: center;
+  gap: 0.55em;
+}
+.liveTop button {
+  pointer-events: auto;
+  background: #150e12bc;
+  border: 1px solid #ffffff24;
+  border-radius: 4em;
+  font-size: 1.28em;
+  padding: 0;
+  width: 1.85em;
+  height: 1.85em;
+  color: white;
+}
+.liveTop button:hover {
+  background: #713e27;
+}
+#lobby {
+  margin-left: auto;
+  border-color: #ffc976;
+  color: #ffd78e;
+  width: auto;
+  padding: 0 1em;
+  font-size: 1em;
+  font-weight: 650;
+  height: 2.2em;
+}
+.liveTop small,
+#bank small {
+  display: block;
+  font-size: 0.73em;
+  color: #e1d8d1;
+  letter-spacing: 0.04em;
+}
+#bank {
+  position: absolute;
+  bottom: 1.3em;
+  left: 1.2em;
+}
+#bank > div {
+  display: flex;
+  gap: 1.3em;
+  padding: 0.35em 1em;
+  border-radius: 10px;
+  background: #100812cd;
+  border: 1px solid #fff3;
+  font-size: 0.78em;
+}
+#bank span {
+  display: grid;
+  text-align: center;
+}
+#bank span b {
+  font-size: 1.4em;
+}
+#liveSeats > div {
+  position: absolute;
+  text-align: center;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  line-height: 1.25;
+}
+#liveSeats i {
+  display: block;
+  margin: 0 auto 0.25em;
+  background: #21121ae6;
+  border: 1.5px solid #dcb072;
+  color: #ffdd97;
+  width: 1.9em;
+  line-height: 1.75em;
+  border-radius: 50%;
+  font-style: normal;
+  font-weight: bold;
+}
+#liveSeats .mine i,
+#liveSeats .acting i {
+  background: #ffcf77;
+  color: #2e1010;
+  text-shadow: none;
+}
+#liveSeats .acting i {
+  box-shadow: 0 0 18px #ffa937;
+}
+#liveSeats small {
+  display: block;
+  color: #ffdb95;
+  min-height: 1.2em;
+}
+@media (max-width: 720px) {
+  .liveTop {
+    gap: 0.3em;
+  }
+  #lobby {
+    padding: 0 0.45em;
+  }
+  #liveSeats {
+    font-size: 9px;
+  }
+  #bank {
+    font-size: 9px;
+    bottom: 0.6em;
+    left: 0.6em;
+  }
+}
+#liveHouse:not(:empty),
+#liveSeats b {
+  background: #160c10c4;
+  border-radius: 20px;
+  padding: 0.2em 0.65em;
+  display: inline-block;
+  font-size: 0.9em;
+}
+#liveSeats small {
+  font-weight: bold;
+  text-shadow:
+    0 1px 3px #000,
+    0 1px 5px #000,
+    0 -1px 3px #000;
+}
+#liveHouse {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  white-space: nowrap;
+}
+@media (max-aspect-ratio: 1/1) {
+  #liveSeats {
+    position: absolute;
+    top: calc(50% + 28vw);
+    width: 100%;
+    height: min(18vh, 30vw);
+  }
+  #liveHouse {
+    font-size: 0.75em;
+    margin-top: -1.6em;
+  }
+}

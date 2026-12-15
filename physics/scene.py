@@ -20,14 +20,14 @@ from __future__ import annotations
 
 import math
 
-from .round_plan import N_CARDS, HOLE, name
+from .round_plan import N_CARDS
 
 # ----------------------------------------------------------------------------- design values
 
 CARD = {"w": 0.063, "l": 0.088, "t": 0.0003, "mass": 0.0018}
 
 
-PLATE = {"x": 0.185, "y": 0.080, "t": 0.004}           # CFRP carrier
+PLATE = {"x": 0.140, "y": 0.080, "t": 0.004}           # CFRP carrier
 PAD = {"r": 0.0125, "t": 0.004, "hang": 0.021, "stroke": 0.050}
 E_GRIP = 0.036     # pad extension at which the card plane meets the fingers
 E_CARRY = 0.045    # pad extension while carrying/placing: card 9 mm below the fingers
@@ -37,7 +37,7 @@ FLIP = {"park_tip": 0.046, "grip_tip": 0.034, "finger_len": 0.020, "finger_w": 0
 FLIP_FEED = FLIP["park_tip"] - FLIP["grip_tip"]       # 12 mm feed stroke
 Z_GRIP = -(PAD["hang"] + PAD["t"] + E_GRIP) - CARD["t"] / 2   # card mid-plane at the fingers (tool frame)
 
-HINGE = (-0.145, 0.0, -0.045)                          # scoop hinge in the tool frame (40 mm drop bracket)
+HINGE = (-0.100, 0.0, -0.045)                          # scoop hinge in the tool frame (40 mm drop bracket)
 # floor profile from the lip tip backwards: (length, angle deg). Steep at the mouth, flat seat at the back.
 # seat = 75 % of the 63 mm card; the other 25 % overhangs the curve and the ramp with ~3 mm under it
 PROFILE = [(0.014, 17.7), (0.050, 17.7), (0.006, 12.0), (0.006, 6.0), (0.047, 0.0)]
@@ -46,11 +46,12 @@ SCOOP = {"reach": 0.1228, "drop": 0.030, "mouth": 0.150, "seat_w": 0.094, "wall_
 ROLLER = {"r": 0.011, "len": 0.140, "s": 0.016}       # mouth roller; s = distance along the floor from the lip
 FEEDER = {"r": 0.006, "len": 0.080, "s": 0.071, "protrude": 0.0008}   # bottom feed roller under the overhang, 5 mm before the seat
 GUIDE = {"r": 0.006, "len": 0.100, "s": 0.050}                        # sprung hold-down roller at the top of the ramp
+GATE = (-.082, 0., -.019)  # pivot under the ramp, clear of the 63 mm card
 LIP_IN_TOOL = (HINGE[0] - SCOOP["reach"], HINGE[2] - SCOOP["drop"])
 
-SHOE = {"pos": (0.0, 0.25), "inner": (0.066, 0.092), "wall": 0.006, "top": 0.050, "stack_top": 0.051,
-        "pitch": 0.105}                                # cassette B one pitch to +x; the shuttle swaps them
-BIN = {"pos": (0.45, -0.05), "inner": (0.12, 0.15), "wall": 0.005, "top": 0.080, "floor": 0.012}
+SHOE = {"pos": (-0.345, 0.135), "inner": (0.0634, 0.0886), "wall": 0.006, "top": 0.050, "stack_top": 0.051,
+        "pitch": -0.105}                                # cassette B one pitch to -x; the shuttle swaps them
+BIN = {"pos": (0.45, 0.035), "inner": (0.12, 0.15), "wall": 0.005, "top": 0.080, "floor": 0.012}
 
 NAP = 0.0006       # lip runs 0.6 mm into the felt nap; the scoop does not collide with the felt
 
@@ -139,11 +140,11 @@ def _qz(a):
 
 
 def shoe_cards() -> list[tuple[str, float, float, float]]:
-    """The round's cards prepared in cassette A (hole card face down): (name, x, y, z); c01 on top (dealt first)."""
+    """The round's cards prepared in cassette A (all backs up): (name, x, y, z); c01 on top (dealt first)."""
     sx, sy = SHOE["pos"]
     t = CARD["t"]
     base = SHOE["stack_top"] - N_CARDS * t             # static stack top under the dynamic cards
-    return [(f"c{k + 1:02d}", sx, sy, base + (N_CARDS - 1 - k) * t + t / 2 + 0.00002 * (N_CARDS - k))
+    return [(f"c{k + 1:02d}", sx, sy, base + (N_CARDS - 1 - k) * t + t / 2 + 0.000001 * (N_CARDS - k))
             for k in range(N_CARDS)]
 
 
@@ -160,17 +161,28 @@ def build_mjcf() -> str:
 
     def cassette(tag, dx, stack_top):
         col = "0.12 0.12 0.13 1"
-        return "".join([
-            _box(f"{tag}_wall_l", (dx - iw / 2 - w / 2, 0, SHOE["top"] / 2), (w / 2, il / 2 + w, SHOE["top"] / 2), col, "hard"),
-            _box(f"{tag}_wall_r", (dx + iw / 2 + w / 2, 0, SHOE["top"] / 2), (w / 2, il / 2 + w, SHOE["top"] / 2), col, "hard"),
-            _box(f"{tag}_wall_f", (dx, il / 2 + w / 2, SHOE["top"] / 2), (iw / 2, w / 2, SHOE["top"] / 2), col, "hard"),
-            _box(f"{tag}_wall_b", (dx, -il / 2 - w / 2, SHOE["top"] / 2), (iw / 2, w / 2, SHOE["top"] / 2), col, "hard"),
-            _box(f"{tag}_stack", (dx, 0, stack_top / 2), (c["w"] / 2, c["l"] / 2, stack_top / 2), "0.93 0.91 0.85 1", "hard"),
-        ])
+        top = SHOE["stack_top"]
+        gate = top - .00042
+        parts = [
+            _box(f"{tag}_wall_l", (dx - iw/2-w/2, 0, top/2), (w/2, il/2+w, top/2), col, "hard"),
+            _box(f"{tag}_wall_r", (dx + iw/2+w/2, 0, gate/2), (w/2, il/2+w, gate/2), col, "hard"),
+        ]
+        for sign, side in [(-1, "b"), (1, "f")]:
+            parts.append(_box(f"{tag}_wall_{side}", (dx,sign*(il+w)/2,top/2),
+                              (iw/2,w/2,top/2), col,"hard"))
+            parts.append(_box(f"{tag}_stop_{side}", (dx,sign*(il/2+.001),top+.001),
+                              (iw/2,.004,.001), col,"hard"))
+        if tag == "cassA":
+            parts.append(f'<body name="follower" pos="0 0 {stack_top-.002}">'
+                         '<joint name="spring" type="slide" axis="0 0 1" stiffness="60" springref=".012" damping="4" range="-.003 .0057"/>'
+                         + _box("platform",(0,0,0),(.031,.043,.002),col,"hard",'mass=".018"') + '</body>')
+        else:
+            parts.append(_box(f"{tag}_stack",(dx,0,stack_top/2),(c["w"]/2,c["l"]/2,stack_top/2),col,"hard"))
+        return "".join(parts)
 
     carriage = (
         f'<body name="carriage" pos="{sx} {sy} 0">'
-        f'<joint name="shuttle" type="slide" axis="1 0 0" range="-{SHOE["pitch"]} 0" damping="20" armature="0.5"/>'
+        f'<joint name="shuttle" type="slide" axis="1 0 0" range="0 {-SHOE["pitch"]}" damping="20" armature="0.5"/>'
         + cassette("cassA", 0.0, dyn_base)
         + cassette("cassB", SHOE["pitch"], SHOE["stack_top"])
         + _box("rail", (SHOE["pitch"] / 2 - 0.05, 0, 0.002), (SHOE["pitch"] / 2 + 0.09, 0.03, 0.002), "0.3 0.3 0.33 1", "ghost", 'mass="0.5"')
@@ -178,7 +190,9 @@ def build_mjcf() -> str:
 
     statics = [
         '<geom name="felt" type="plane" pos="0 0.45 0" size="1.0 0.6 0.01" rgba="0.06 0.36 0.24 1" class="felt"/>',
-        _box("bin_floor", (bx, by, BIN["floor"] / 2), (bw / 2, bl / 2, BIN["floor"] / 2), "0.23 0.16 0.10 1", "hard"),
+        f'<body name="liner" pos="{bx} {by} {BIN["floor"]-.0015}">'
+        '<joint name="buffer" type="slide" axis="0 0 1" range="-.008 0" stiffness="800" springref=".001" damping="10" solreflimit=".0005 1"/>'
+        + _box("bin_floor",(0,0,0),(bw/2,bl/2,.0015),"0.23 0.16 0.10 1","hard",'mass=".010"') + '</body>',
         _box("bin_wall_l", (bx - bw / 2 - bwall / 2, by, BIN["top"] / 2), (bwall / 2, bl / 2 + bwall, BIN["top"] / 2), "0.30 0.21 0.13 1", "hard"),
         _box("bin_wall_r", (bx + bw / 2 + bwall / 2, by, BIN["top"] / 2), (bwall / 2, bl / 2 + bwall, BIN["top"] / 2), "0.30 0.21 0.13 1", "hard"),
         _box("bin_wall_f", (bx, by + bl / 2 + bwall / 2, BIN["top"] / 2), (bw / 2, bwall / 2, BIN["top"] / 2), "0.30 0.21 0.13 1", "hard"),
@@ -187,7 +201,7 @@ def build_mjcf() -> str:
 
     cards = shoe_cards()
     card_xml = "".join(
-        f'<body name="{n}" pos="{x:.6f} {y:.6f} {z:.6f}" quat="{"0 0 1 0" if n == name(HOLE) else "1 0 0 0"}"><freejoint/>'
+        f'<body name="{n}" pos="{x:.6f} {y:.6f} {z:.6f}" quat="0 0 1 0"><freejoint/>'
         f'<geom name="{n}_g" type="box" size="{_f(hc)}" mass="{c["mass"]}" class="cardc" rgba="0.95 0.94 0.90 1"/></body>'
         for n, x, y, z in cards)
 
@@ -239,8 +253,15 @@ def build_mjcf() -> str:
         if k == 0:
             continue                                   # the first 14 mm is the lip
         a = math.radians(deg)
+        if k == 1:
+            # Split the inclined floor at the pivot. Only the downstream part opens.
+            split = (GATE[0]-x0)/math.cos(a)
+            xm, zm = GATE[0], z0+split*math.sin(a)
+            floor_geoms.append(_box("fixed_ramp", ((x0+xm)/2+math.sin(a)*ft_/2,0,(z0+zm)/2-math.cos(a)*ft_/2),
+                                    (split/2,.074,ft_/2),"0.82 0.55 0.18 1","scoopc",f'quat="{_f(_qy(-a))}" mass=".009"'))
+            x0,z0,length=xm,zm,length-split
         hw = max(half_width(s0), half_width(s1)) - 0.001
-        hx = length / 2 + (0.0012 if k < len(PROFILE) - 1 else 0.0)   # overlap closes the joints
+        hx = length / 2 + (0.0012 if 1 < k < len(PROFILE) - 1 else 0.0)   # overlap closes the joints
         verts = " ".join(f"{sx_ * hx:.6f} {sy_ * hw:.6f} {sz_ * ft_ / 2:.6f}" for sx_ in (-1, 1) for sy_ in (-1, 1) for sz_ in (-1, 1))
         meshes.append(f'<mesh name="floor{k}_m" vertex="{verts}"/>')
         nx, nz = -math.sin(a), math.cos(a)
@@ -262,11 +283,28 @@ def build_mjcf() -> str:
     for side in (-1, 1):
         sg = "l" if side < 0 else "r"
         hm, hs = SCOOP["mouth"] / 2 + 0.001, SCOOP["seat_w"] / 2 + 0.001
-        walls.append(_box(f"wall_{sg}0", ((lx0 + xa) / 2, side * hm, (z_lo0 + z_hi) / 2), ((xa - lx0) / 2, 0.001, (z_hi - z_lo0) / 2), col, "scoopc", 'mass="0.005"'))
-        ln = math.hypot(xb - xa, hs - hm)
-        ang = math.atan2(side * (hs - hm), xb - xa)
-        walls.append(_box(f"wall_{sg}1", ((xa + xb) / 2, side * (hm + hs) / 2, (za - 0.008 + z_hi) / 2), (ln / 2 + 0.001, 0.001, (z_hi - za + 0.008) / 2), col, "scoopc", f'quat="{_f(_qz(ang))}" mass="0.005"'))
-        walls.append(_box(f"wall_{sg}2", ((xb + BACK_X) / 2, side * hs, (zb - 0.008 + z_hi) / 2), ((BACK_X - xb) / 2, 0.001, (z_hi - zb + 0.008) / 2), col, "scoopc", 'mass="0.005"'))
+        # Radiused entry and throat tangent to the inner contact faces.
+        # Trim the flat guides so no square end protrudes past either radius.
+        radius = .003
+        x_in = lx0 + radius
+        slope = (hm - hs) / (xb - xa)
+        theta = math.atan(slope)
+        setback = (radius-.001) * math.tan(theta / 2)
+        x_out = xb + setback
+        for tag, x, y, low in (("nose", x_in, hm, z_lo0), ("throat", x_out, hs, zb-.008)):
+            walls.append(f'<geom name="wall_{sg}_{tag}" type="cylinder" class="scoopc" '
+                         f'pos="{x} {side*(y+radius-.001)} {(low+z_hi)/2}" '
+                         f'size="{radius} {(z_hi-low)/2}" mass=".001" rgba="{col}"/>')
+        walls.append(_box(f"wall_{sg}0", ((x_in + xa) / 2, side * hm, (z_lo0 + z_hi) / 2),
+                          ((xa - x_in) / 2, .001, (z_hi - z_lo0) / 2), col, "scoopc", 'mass="0.004"'))
+        end = x_out - (radius-.001)*math.sin(theta)
+        mid = (xa+end)/2
+        ln = (end-xa)/math.cos(theta)
+        walls.append(_box(f"wall_{sg}1", (mid, side*(hm-slope*(mid-xa)), (za-.008+z_hi)/2),
+                          (ln/2,.001,(z_hi-za+.008)/2), col,"scoopc",
+                          f'quat="{_f(_qz(-side*theta))}" mass="0.005"'))
+        walls.append(_box(f"wall_{sg}2", ((x_out+BACK_X)/2, side*hs, (zb-.008+z_hi)/2),
+                          ((BACK_X-x_out)/2,.001,(z_hi-zb+.008)/2), col,"scoopc",'mass="0.004"'))
     # Spring pressure during pickup. A unilateral actuator lifts the plate for discharge.
     px0 = BACK_X - CARD["w"] + 0.004               # over the whole card, overhang included
     presser = (
@@ -293,7 +331,7 @@ def build_mjcf() -> str:
         f'<body name="scoop" pos="{_f(HINGE)}">'
         '<joint name="hinge" type="hinge" axis="0 1 0" range="-1.1 1.1" damping="0.08" armature="0.002"/>'
         f'<geom name="servo" type="cylinder" pos="{BACK_X + 0.004:.6f} {SCOOP["mouth"] / 2 + 0.014:.6f} 0" quat="0.7071 0.7071 0 0" size="0.012 0.010" rgba="0.2 0.2 0.22 1" class="ghost" mass="0.06"/>'
-        + "".join(floor_geoms) + lip + "".join(walls) + back + presser
+        + floor_geoms[0] + lip + "".join(walls) + back + presser
         + f'<body name="roller" pos="{rcx:.6f} 0 {rcz:.6f}">'
           f'<joint name="lift" type="slide" axis="{rnx:.5f} 0 {rnz:.5f}" range="0 0.006" stiffness="60" springref="-0.004" damping="2.0" solreflimit="0.002 1"/>'
           '<joint name="spin" type="hinge" axis="0 1 0" damping="0.000002" armature="0.000002"/>'
@@ -306,20 +344,22 @@ def build_mjcf() -> str:
           '<joint name="gspin" type="hinge" axis="0 1 0" damping="0.000001" armature="0.000001"/>'
           f'<geom name="guide_g" type="cylinder" quat="0.7071 0.7071 0 0" size="{GUIDE["r"]} {GUIDE["len"] / 2}" rgba="0.95 0.85 0.25 1" class="rollerc" mass="0.006"/>'
           '</body>'
+        + '<body name="trapdoor">'
+        + f'<joint name="gate" type="hinge" axis="0 1 0" pos="{_f(GATE)}" range="0 1.57" armature=".0005"/>'
+        + "".join(floor_geoms[1:])
         + f'<body name="feeder" pos="{fcx:.6f} 0 {fcz:.6f}">'
           '<joint name="feed_spin" type="hinge" axis="0 1 0" damping="0.000001" armature="0.000001"/>'
           f'<geom name="feeder_g" type="cylinder" quat="0.7071 0.7071 0 0" size="{FEEDER["r"]} {FEEDER["len"] / 2}" rgba="0.2 0.2 0.22 1" class="feederc" mass="0.006"/>'
           '</body>'
         + f'<geom name="feed_motor" type="cylinder" pos="{fcx:.6f} {-(hs + 0.012):.6f} {fcz:.6f}" quat="0.7071 0.7071 0 0" size="0.007 0.010" rgba="0.25 0.25 0.28 1" class="ghost" mass="0.02"/>'
-        + '</body>')
+        + '</body></body>')
 
     tool = (
-        '<body name="tool_target" mocap="true" pos="0 0.25 0.16"/>'
-        '<body name="tool" pos="0 0.25 0.16" gravcomp="1"><freejoint name="tool_free"/>'
-        + _box("plate", (-0.0525, 0, 0), (PLATE["x"] / 2, PLATE["y"] / 2, PLATE["t"] / 2), "0.13 0.13 0.15 1", "tool")
+        f'<body name="tool_target" mocap="true" pos="{sx} {sy} 0.16"/>'
+        f'<body name="tool" pos="{sx} {sy} 0.16" gravcomp="1"><freejoint name="tool_free"/>'
+        + _box("plate", (-0.030, 0, 0), (PLATE["x"] / 2, PLATE["y"] / 2, PLATE["t"] / 2), "0.13 0.13 0.15 1", "tool")
         + '<geom name="flange" type="cylinder" pos="0 0 0.012" size="0.028 0.008" rgba="0.6 0.6 0.62 1" class="ghost"/>'
         + '<geom name="quill" type="cylinder" pos="0 0 0.12" size="0.010 0.10" rgba="0.75 0.75 0.78 1" class="ghost"/>'
-        + _box("manifold", (-0.065, -0.024, 0.010), (0.020, 0.010, 0.006), "0.35 0.35 0.4 1", "ghost")
         + _box("flip_bracket", (0, root_y + 0.034, Z_GRIP / 2 + 0.014), (0.008, 0.004, -Z_GRIP / 2 - 0.012), "0.45 0.46 0.5 1", "ghost")
         + _box("bracket_l", (HINGE[0], -(SCOOP["mouth"] / 2 + 0.024), HINGE[2] / 2), (0.010, 0.003, -HINGE[2] / 2 + 0.004), "0.45 0.46 0.5 1", "ghost")
         + _box("bracket_r", (HINGE[0], (SCOOP["mouth"] / 2 + 0.024), HINGE[2] / 2), (0.010, 0.003, -HINGE[2] / 2 + 0.004), "0.45 0.46 0.5 1", "ghost")
@@ -368,8 +408,9 @@ def build_mjcf() -> str:
     <velocity name="roller" joint="spin" kv="0.002" ctrlrange="-150 150" forcerange="-0.006 0.006"/>
     <velocity name="guide" joint="gspin" kv="0.0005" ctrlrange="-300 300" forcerange="-0.002 0.002"/>
     <velocity name="feeder" joint="feed_spin" kv="0.0005" ctrlrange="-250 250" forcerange="-0.0024 0.0024"/>
+    <position name="gate" joint="gate" kp="800" kv="1.4" ctrlrange="0 1.57"/>
     <position name="press_lift" joint="press" kp="1000" ctrlrange="0 0.015" forcerange="0 2"/>
-    <position name="shuttle" joint="shuttle" kp="4000" kv="400" ctrlrange="-{SHOE['pitch']} 0"/>
+    <position name="shuttle" joint="shuttle" kp="4000" kv="400" ctrlrange="0 {-SHOE['pitch']}"/>
   </actuator>
   <equality>
     <weld name="arm" body1="tool_target" body2="tool" solref="0.002 1" solimp="0.99 0.999 0.0002"/>

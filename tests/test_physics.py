@@ -29,6 +29,29 @@ class PhysicsScenario(unittest.TestCase):
         self.assertLess(m["reveal"], meta["release"][-1])
         self.assertLess(meta["release"][-1], m["settle"])
         self.assertLess(m["settle"], m["cleanup_start"])
+        # Observe the recorded motion, independent of actuator commands.
+        def pose(body, t):
+            frame = min(result["frames"], key=lambda f: abs(f["t"]-t))
+            return frame["b"][meta["tracked"].index(body)]
+
+        self.assertEqual(len(meta["flips"]), 19)
+        for name, pick in zip(meta["cards"], m["picks"]):
+            x, _, _, _, qx, qy, _ = pose(name, pick)
+            self.assertLess(1 - 2*(qx*qx + qy*qy), -.99)
+            self.assertAlmostEqual(x, meta["shoe"]["pos"][0], delta=.001)
+            self.assertGreater(pose(name, pick+.15)[0]-x, .060)
+        self.assertGreater(pose("follower", m["settle"])[2]-pose("follower", .5)[2], .005)
+        # Relative hinge angle from the dot product of the two unit quaternions.
+        def door_cos(t):
+            return abs(sum(a*b for a, b in zip(pose("scoop", t)[3:], pose("trapdoor", t)[3:])))
+
+        self.assertGreater(door_cos(m["gate_open"]-.04), .999)
+        self.assertLess(door_cos(m["gate_open"]+.11), .75)
+        self.assertGreater(door_cos(m["dump"]), .999)
+        for name in meta["cards"]:
+            self.assertGreater(pose(name, m["gate_open"])[2], meta["bin"]["top"])
+            self.assertLess(pose(name, m["dump"])[2], meta["bin"]["top"])
+
         hole = meta["tracked"].index("c16")
         for frame in result["frames"]:
             if frame["t"] >= m["turn"]:

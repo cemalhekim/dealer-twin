@@ -11,8 +11,7 @@ const chrome = finish(0xe4eef5, 0.94, 0.17),
   graphite = finish(0x26303c, 0.65, 0.34);
 const rubber = finish(0x10161c, 0.07, 0.65),
   orange = finish(0xf47723, 0.43, 0.29);
-const brass = finish(0xd7ac69, 0.78, 0.26),
-  blue = finish(0x1471af, 0.19, 0.29);
+const brass = finish(0xd7ac69, 0.78, 0.26);
 const led = new T.MeshStandardMaterial({ color: 0x9ffff6, emissive: 0x00bdae, emissiveIntensity: 1.5 });
 const rad = Math.PI / 2;
 function group(parent, x = 0, y = 0, z = 0) {
@@ -96,21 +95,21 @@ export function assembly(b, section) {
     carriage = group(b.carriage),
     deck = group(b.world);
   // Load paths from the wrist to both drop brackets and the transverse slide.
-  box(tool, graphite, -137, 0, 2, 24, 205, 10, 3);
-  box(tool, alloy, -137, 0, 7, 18, 202, 2);
+  box(tool, graphite, -92, 0, 2, 24, 205, 10, 3);
+  box(tool, alloy, -92, 0, 7, 18, 202, 2);
   box(tool, graphite, 0, 71, 2, 32, 71, 9, 3);
   box(tool, alloy, 0, 72, 7, 25, 64, 2);
   box(tool, graphite, 0, 100, -13, 23, 11, 30, 2);
   box(tool, alloy, 0, 99, -25, 26, 17, 5);
   for (const s of [-1, 1]) {
-    box(tool, alloy, -144, 99 * s, -23, 18, 8, 46, 3);
-    shaft(tool, graphite, -145, 99 * s, -45, 10, 10, "y");
-    shaft(tool, chrome, -145, 104 * s, -45, 6, 2, "y");
-    shaft(tool, rubber, -145, 105.2 * s, -45, 3, 0.6, "y", 6);
-    for (const y of [44, 68, 95]) screw(tool, -137, y * s, 8, 2.6);
+    box(tool, alloy, -99, 99 * s, -23, 18, 8, 46, 3);
+    shaft(tool, graphite, -100, 99 * s, -45, 10, 10, "y");
+    shaft(tool, chrome, -100, 104 * s, -45, 6, 2, "y");
+    shaft(tool, rubber, -100, 105.2 * s, -45, 3, 0.6, "y", 6);
+    for (const y of [44, 68, 95]) screw(tool, -92, y * s, 8, 2.6);
     for (const y of [62, 97]) screw(tool, s * 8, y, 8);
-    for (const x of [-109, 33]) screw(tool, x, s * 29, 2.45, 3);
-    box(tool, graphite, -52, 37 * s, 3, 177, 5, 4);
+    for (const x of [-70, 33]) screw(tool, x, s * 29, 2.45, 3);
+    box(tool, graphite, -29.5, 37 * s, 3, 132, 5, 4);
   }
   shaft(tool, graphite, 0, 0, 3.2, 32, 3.6);
   shaft(tool, graphite, 0, 0, 21, 24, 3);
@@ -118,24 +117,7 @@ export function assembly(b, section) {
   shaft(tool, alloy, 0, 0, 29, 16, 8);
   for (let i = 0; i < 8; i++)
     screw(tool, 26 * Math.cos((i * Math.PI) / 4), 26 * Math.sin((i * Math.PI) / 4), 20, 1.55);
-  badge(tool, "ASTRA   /   01", -78, 14, 2.1, 74, 14);
-  box(tool, graphite, -65, -24, 3, 43, 23, 3);
-  for (const x of [-78, -52]) screw(tool, x, -28, 16);
-  for (const [x, y, z] of [
-    [-65, -23, 16],
-    [0, -19, 21],
-  ]) {
-    shaft(tool, brass, x, y, z + 2, 4.2, 5, "z", 6);
-    shaft(tool, blue, x, y, z + 5, 4, 2);
-  }
-  pipe(tool, blue, 2.6, [
-    [-65, -23, 21],
-    [-65, -23, 32],
-    [-50, -24, 45],
-    [-16, -24, 43],
-    [0, -19, 34],
-    [0, -19, 26],
-  ]);
+  badge(tool, "ASTRA   /   01", -56, 0, 2.1, 44, 10);
   // The rod extends with the measured pad stroke. Its sleeve stays on the tool.
   shaft(tool, graphite, 0, 0, -10, 14, 18);
   shaft(tool, alloy, 0, 0, -19, 11, 3);
@@ -172,9 +154,9 @@ export function assembly(b, section) {
     shaft(sc, graphite, 0, s * 51, 0, 8, 9, "y");
     shaft(sc, orange, 0, s * 56, 0, 7, 2, "y");
     box(sc, alloy, -5, 48 * s, 0, 14, 5, 20, 2);
-    box(sc, graphite, -28, 48 * s, 20, 55, 4, 4);
-    box(sc, graphite, -108, 76 * s, 20, 29, 4, 4);
-    box(sc, graphite, -75, 62 * s, 20, 51, 4, 4).rotation.z = -s * 0.61;
+    box(sc, graphite, -28, 48 * s, 20, 55, 4, 4, 1.9);
+    box(sc, graphite, -108, 76 * s, 20, 29, 4, 4, 1.9);
+    box(sc, graphite, -75, 62 * s, 20, 51, 4, 4, 1.9).rotation.z = -s * 0.61;
     for (const [x, y] of [
       [-117, 76],
       [-99, 76],
@@ -183,6 +165,20 @@ export function assembly(b, section) {
     ])
       screw(sc, x, s * y, 22, 1.55);
   }
+  // One fixed servo and two trunnions drive the lower door. The feed
+  // roller travels with the door, including its non-spinning bearing blocks.
+  const gate = group(b.trapdoor);
+  for (const s of [-1, 1]) {
+    shaft(gate, chrome, -82, 68 * s, -19, 3, 18, "y");
+    shaft(sc, graphite, -82, 70 * s, -19, 5, 7, "y");
+    box(sc, alloy, -82, 69 * s, -12, 8, 4, 19, 1.8);
+    box(gate, graphite, -56, 49 * s, -15, 14, 4, 8, 1.8);
+  }
+  box(sc, graphite, -82, 84, -19, 21, 21, 15, 3);
+  shaft(sc, orange, -82, 74, -19, 6, 2, "y");
+  shaft(gate, chrome, -82, 95, -19, 4, 2, "y");
+  box(gate, graphite, -82, 96, -19, 6, 1, 1);
+  batch(gate);
   // Bearing carriers follow the slide displacement but do not spin with the tyres.
   const carriers = [];
   for (const [name, width, r, drive] of [
@@ -190,7 +186,7 @@ export function assembly(b, section) {
     ["guide", 69, 5, 1],
     ["feeder", 54, 5, -1],
   ]) {
-    const mount = group(b.scoop),
+    const mount = group(name === "feeder" ? b.trapdoor : b.scoop),
       spin = group(b[name]);
     const [x, z] = section[name];
     mount.name = name + "Bearing";
@@ -237,35 +233,44 @@ export function assembly(b, section) {
     springs.push(spring);
   }
   // Fixed rails under the translating cassette block and steel lips on the bin.
-  box(deck, graphite, 0, 250, -2, 333, 119, 6, 3);
+  box(deck, graphite, -345, 135, -2, 308, 113, 6, 3);
   for (const s of [-1, 1]) {
-    box(carriage, graphite, 52.5, s * 42, 7, 37, 11, 8);
-    for (const x of [44, 61]) screw(carriage, x, s * 42, 11);
-    box(deck, alloy, 0, 250 + s * 45, 2, 322, 8, 4);
-    box(deck, alloy, 450 + s * 62.5, -50, 80, 7, 161, 3);
-    box(deck, alloy, 450, -50 + s * 77.5, 80, 122, 7, 3);
-    box(deck, graphite, 450 + s * 63, -50, 8, 8, 164, 16);
-    for (const t of [-1, 1]) screw(deck, 450 + s * 62.5, -50 + t * 76, 81.7, 2);
-  }
-  badge(deck, "RETURN", 450, -130.2, 45, 75, 15, rad);
-  for (const x of [0, 105]) {
-    badge(carriage, x ? "B   /   02" : "A   /   01", x, -52.2, 26, 48, 14, rad);
-    for (const s of [-1, 1]) {
-      box(carriage, alloy, x + s * 36, 0, 48, 6.3, 103, 4);
-      box(carriage, graphite, x, -52, 8, 79, 4, 11);
-      box(carriage, orange, x + s * 31, -52, 26, 3, 1, 27);
+    box(deck, alloy, -345, 135 + s * 45, 2, 300, 8, 4);
+    box(carriage, graphite, -52.5, s * 42, 7, 37, 11, 8);
+    for (const x of [-44, -61]) screw(carriage, x, s * 42, 11);
+    box(deck, alloy, 450 + s * 62.5, 35, 80, 6, 161, 3);
+    box(deck, alloy, 450, 35 + s * 77.5, 80, 122, 6, 3);
+    for (const t of [-1, 1]) screw(deck, 450 + s * 62.5, 35 + t * 76, 81.7, 2);
+    for (const x of [0, -105]) {
+      box(carriage, alloy, x, s * 46, 52, 65, 6, 2);
+      box(carriage, graphite, x, s * 49, 7, 74, 4, 8);
+      for (const sign of [-1, 1]) box(carriage, alloy, x + sign * 35, s * 46, 27, 3, 4, 46);
     }
   }
+  box(carriage, graphite, 0, 0, 3, 64, 88, 4);
   for (const g of [tool, pad, slide, jaw, sc, deck, carriage]) batch(g);
+  const magazineSpring = pipe(
+    carriage,
+    chrome,
+    1.65,
+    Array.from({ length: 145 }, (_, i) => {
+      const a = (i * Math.PI) / 12;
+      return [21 * Math.cos(a), 21 * Math.sin(a), (i / 144) * 38];
+    }),
+  );
+  magazineSpring.position.z = 0.005;
   const inv = new T.Quaternion(),
     invPosition = new T.Vector3();
   return () => {
+    magazineSpring.scale.z = (b.follower.position.z - 0.007) / 0.038;
     const depth = b.tool.position.distanceTo(b.pad.position);
     ram.position.z = -depth / 2;
     ram.scale.z = depth * 1000;
+    for (const { mount, body } of carriers) {
+      inv.copy(mount.parent.quaternion).invert();
+      mount.position.copy(body.position).sub(mount.parent.position).applyQuaternion(inv);
+    }
     inv.copy(b.scoop.quaternion).invert();
-    for (const { mount, body } of carriers)
-      mount.position.copy(body.position).sub(b.scoop.position).applyQuaternion(inv);
     const z = invPosition.copy(b.presser.position).sub(b.scoop.position).applyQuaternion(inv).z + 0.001;
     for (const spring of springs) {
       spring.position.z = z;

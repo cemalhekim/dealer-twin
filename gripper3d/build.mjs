@@ -43,7 +43,7 @@ const fmt = (v, ok) => Object.assign(new String(v), { ok });
 const timing = `<table class="tm"><tr><th>Ölçüt</th><th>Simülasyon</th><th>Hedef</th><th></th></tr>
 ${row("Kart başına dağıtım (en uzun)", fmt(`${Math.round(Math.max(...cyc) * 1000)} ms`, Math.max(...cyc) < tg.deal), `&lt; ${tg.deal * 1000} ms`)}
 ${row("Kart başına dağıtım (ortalama)", fmt(`${Math.round((cyc.reduce((a, b) => a + b, 0) / cyc.length) * 1000)} ms`, true), "—")}
-${row("Masa temizliği (19 kart faraşta)", fmt(`${tm.clear.toFixed(2)} s`, tm.clear < tg.cleanup), `&lt; ${tg.cleanup} s`)}
+${row("Masa temizliği (19 kart faraşta)", fmt(`${tm.clear?.toFixed(2) ?? "—"} s`, tm.clear != null && tm.clear < tg.cleanup), `&lt; ${tg.cleanup} s`)}
 ${row("Temizlik + boşaltma", fmt(`${tm.cleanup_total.toFixed(2)} s`, tm.cleanup_total < tg.cleanup), `&lt; ${tg.cleanup} s`)}
 ${row("Deste (kaset) değişimi", fmt(`${tm.shoe.toFixed(2)} s`, tm.shoe < tg.shoe), `&lt; ${tg.shoe} s`)}
 </table>`;
@@ -85,8 +85,12 @@ ${ui}
 <div id="views"><button id="auto">Otomatik</button><button data-view="genel">Genel</button><button data-view="ust">Üstten</button><button data-view="oyuncu">Oyuncu</button><button data-view="arac">Takip</button></div>
 <div id="layers"><button id="lab">Etiketler</button><button id="armt" class="on">Robot kolu</button></div>
 <div id="round"><div id="house"></div><div id="players"></div></div>
-<div id="inst"><div>Vakum<b id="i-vac"></b></div><div>Ped stroku<b id="i-pad"></b></div><div>Besleme<b id="i-feed"></b></div><div>Çevirme<b id="i-flip"></b></div><div>Parmaklar<b id="i-clamp"></b></div><div>Faraş açısı<b id="i-scoop"></b></div><div>Giriş silindiri<b id="i-roll"></b></div></div>
-</main>
+<div id="inst"><div>Vakum<b id="i-vac"></b></div><div>Ped stroku<b id="i-pad"></b></div><div>Besleme<b id="i-feed"></b></div><div>Çevirme<b id="i-flip"></b></div><div>Parmaklar<b id="i-clamp"></b></div><div><span id="scoop-mode">Faraş açısı</span><b id="i-scoop"></b></div><div>Giriş silindiri<b id="i-roll"></b></div></div>
+<div id="broadcast">
+<div class="liveTop"><button id="leave" aria-label="Oyuncu görünümünden çık">×</button><div><strong>Blackjack 148 &nbsp; £5 – £1,000</strong><small>ASTRA LIVE &nbsp; · &nbsp; DEMO &nbsp; · &nbsp; <span id="elapsed"></span></small></div>
+<button id="lobby">♛ &nbsp; Lobi</button><button id="replay" aria-label="Baştan oynat">↻</button><button id="pause" aria-label="Oynat veya durdur"></button><button id="wide" aria-label="Tam ekran">⛶</button></div>
+<div id="liveHouse"></div><div id="liveSeats"></div><div id="bank"><small>NET POZİSYON &nbsp;<b id="net"></b></small><div><span>BAKİYE<b id="wallet"></b></span><span>TOPLAM BAHİS<b id="stake"></b></span></div></div>
+</div></main>
 <aside id="results" hidden><button id="close" aria-label="Raporu kapat">×</button>
 <h2>Süreler ve hedefler</h2>${timing}
 <h2>Faraş kesiti</h2>${profile}
@@ -97,14 +101,15 @@ ${ui}
 <tr><td>Vakum pedi</td><td>Ø25 mm tek vantuz, 50 mm Z stroku. −20 kPa ve model katsayılarıyla 3,14 N</td></tr>
 <tr><td>Çevirme ünitesi</td><td>lineer besleme 12 mm (parmak kartın kenarını 10 mm kavrar), servo 180°, yaylı üst parmak 2 N ön yük, 25° pahlı uçlar, kam ile açılır</td></tr>
 <tr><td>Kapalı kart</td><td>ped tutar → parmaklar kavrar → vakum kapanır, ped çekilir → servo 180° → ped iner, vakum açılır → parmaklar bırakır; masada açılış, 232 ms</td></tr>
-<tr><td>Kol</td><td>Epson GX10-C854S · 450 + 400 mm, Z 420 mm, nominal yük 5 kg. Taşıyıcı 185 × 80 mm. Dağıtım profili 4 m/s ve 45 m/s². Z hareketiyle birlikte komut tepe değerleri 4,05 m/s ve 149,44 m/s².</td></tr>
-<tr><td>Faraş</td><td>150 mm ağız → 94 mm oturak (huni), rampa 17,7° → 0° düzleşir; oturak kartın %75'ini taşır, %25'i rampaya taşar</td></tr>
+<tr><td>Kol</td><td>Epson GX10-C854S · 450 + 400 mm, Z 420 mm, nominal yük 5 kg. Taşıyıcı 140 × 80 mm. Zamanlanmış dağıtımda uç hedefinin tepe hızı 11,74 m/s, tepe ivmesi 347,62 m/s². Bu hareketler kol üzerinde doğrulanmadı.</td></tr>
+<tr><td>Faraş</td><td>R3 yuvarlak kılavuzlar, 150 mm ağız → 94 mm oturak (huni), rampa 17,7° → 0° düzleşir; oturak kartın %75'ini taşır, %25'i rampaya taşar</td></tr>
 <tr><td>Faraş içi</td><td>Ø22 köpük giriş silindiri (1,65 m/s), yaylı bastırma silindiri, Ø12 alt besleme silindiri, yaylı baskı plakası (0,24 N ön yük, 15 mm strok, boşaltmada 2 N kaldırıcı)</td></tr>
+<tr><td>Boşaltma</td><td>Tek servo alt kapağı 87° açar. Kartlar şeffaf kutudaki sönümlü tabana düşer.</td></tr>
 <tr><td>Temizlik</td><td>krupiye kartları ortadan, sonra S1→S7 yayı (r 645 mm) + 0,30 m düz çıkış, 1,2 m/s; fren 6 m/s²</td></tr>
 <tr><td>Deste değişimi</td><td>iki kasetli mekik, 105 mm kayar</td></tr>
 <tr><td>Sürtünme (model)</td><td>kart–keçe 0,55 · kart–kart 0,30 · bıçak 0,10 · taban 0,15 · parmak 0,8</td></tr>
 </table>
-<p class="note">Değerler tasarım/model değerleridir; donanımda ölçülmedi. SCARA kolu, mil yatakları, yaylar ve bağlantı detayları görseldir. Simülasyonda aparat, kola bağlı kabul edilen bir hedefe kaynaklı serbest gövdedir. Kartlar rijit kutu olarak modellendi (bükülme ve hava direnci yok); kaset kapakları görseldir. Kapalı kartın kasette ters hazırlandığı varsayılır. Karar süreleri gösterim için kısaltılmıştır. Parmakları açan kam yalnızca itebilen bir aktüatörle temsil edildi. Faraş tabanı görselde kutularla temsil edilir. Kart köşeleri ve parmak uçlarının kaplaması yalnızca görselde yuvarlatılmıştır.</p>
+<p class="note">Değerler tasarım/model değerleridir; donanımda ölçülmedi. SCARA kolu, mil yatakları, yaylar ve bağlantı detayları görseldir. Simülasyonda aparat, kola bağlı kabul edilen bir hedefe kaynaklı serbest gövdedir. Kartlar rijit kutu olarak modellendi (bükülme ve hava direnci yok); yaylı platform kartları üst dayamaya bastırır. Her kart sırtı yukarı çıkar. Krupiyenin ikinci kartı masada çevrilir. Karar süreleri gösterim için kısaltılmıştır. Parmakları açan kam yalnızca itebilen bir aktüatörle temsil edildi. Faraş tabanı görselde kutularla temsil edilir. Kart köşeleri ve parmak uçlarının kaplaması yalnızca görselde yuvarlatılmıştır.</p>
 </aside>
 <footer>
 <button id="play" aria-label="Oynat veya durdur">▶</button>
@@ -118,4 +123,5 @@ ${ui}
 
 mkdirSync("dist", { recursive: true });
 writeFileSync("dist/gripper.html", html);
+writeFileSync("dist/player.html", html.replace("<body>", '<body data-camera="player">'));
 console.log(`dist/gripper.html ${(html.length / 1e6).toFixed(2)} MB, ${S.frames.length} frames, checks ${S.checks.filter((c) => c.ok).length}/${S.checks.length}`);

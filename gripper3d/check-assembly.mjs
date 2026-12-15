@@ -41,8 +41,8 @@ for (const { b: poses, t } of frames) {
   const shoulder = obj("upperArm").rotation.z,
     forearm = obj("forearm").rotation.z;
   const yaw = 2 * Math.atan2(b.tool.quaternion.z, b.tool.quaternion.w);
-  // Tool is clocked 180 degrees on the shaft. Unwrap the wrist through the sweep.
-  wrist += wrap(yaw - forearm + Math.PI - wrist);
+  // Tool is clocked 225 degrees on the shaft. Unwrap the wrist through the sweep.
+  wrist += wrap(yaw - forearm + 1.25 * Math.PI - wrist);
   const j3 = GX.zHome - b.tool.position.z - 0.031;
   assert(j3 >= 0);
   const deg = 180 / Math.PI;
@@ -54,7 +54,16 @@ for (const { b: poses, t } of frames) {
   reach = Math.max(reach, Math.hypot(b.tool.position.x, b.tool.position.y - GX.baseY));
   aligned("flange", pt(obj("quill"), 0, 0, 0.031), pt(b.tool, 0, 0, 0.031), t);
   aligned("pad", pt(obj("padRam"), 0, 0, -0.0005), pt(b.pad), t);
-  aligned("hinge", pt(b.tool, -0.145, 0, -0.045), pt(b.scoop), t);
+  aligned(
+    "hinge",
+    pt(b.tool, meta.section.hinge_in_tool[0] / 1000, 0, meta.section.hinge_in_tool[1] / 1000),
+    pt(b.scoop),
+    t,
+  );
+  for (const y of [-0.068, 0.068]) {
+    const pivot = [-0.082, y, -0.019];
+    aligned("gate", pt(b.scoop, ...pivot), pt(b.trapdoor, ...pivot), t);
+  }
   aligned("servo", pt(b.feed), pt(b.rotor), t);
   for (const n of ["roller", "guide", "feeder"]) {
     for (const y of [-0.05, 0.05]) aligned(n, pt(obj(n + "Bearing"), 0, y), pt(b[n], 0, y), t);

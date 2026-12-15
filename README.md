@@ -56,9 +56,9 @@ Z motion and J4 rotation as separate moves, path blending, arm thermal limits, s
 
 End effector, simulated in MuJoCo (every card, the felt, pad, fingers, scoop and rollers in contact); the 3D viewer plays back that recording.
 
-- **Single Ø25 mm suction cup** with a 50 mm Z stroke on a 185 × 80 × 4 mm carrier. The carrier footprint is 56% smaller than the previous 290 × 115 mm rectangle. The hinge and finger supports extend beyond the plate.
-- **Flip unit** for the hole card: a 12 mm linear feed carries a servo with two fingers, the upper one spring-loaded (2 N) against the lower. The fingers clamp the card's edge, the vacuum switches off and the pad retracts, the servo turns 180°, the pad comes down and grips again, the fingers let go. It runs over the dealer area on reveal (232 ms).
-- **Scoop**: PTFE lip in the felt nap, 17.7° ramp that flattens into a seat holding 75 % of the card (25 % overhangs the ramp), funnel 150 → 94 mm, foam intake roller, sprung hold-down roller, bottom feed roller, spring-loaded pressure plate on the stack. A 2 N lift starts releasing the plate 150 ms after tipping begins.
+- **Spring magazine and vacuum pickup.** On the player's right, the active cassette holds 19 individually simulated cards face down. A sprung follower pushes them against retaining lips. A Ø25 mm suction cup on a 140 × 80 × 4 mm carrier presses the top card, extracts it sideways by 72 mm and lifts it clear of the gate. The hinge and finger supports extend beyond the plate.
+- **Flip unit.** A 12 mm slide guides spring-loaded fingers onto the edge of each card. During the 232 ms handoff the pad retracts, the fingers rotate 180° and the pad grips the other face. The dealer's second card travels face down and turns over on the table after player actions.
+- **Scoop.** A thin PTFE lip feeds cards onto a 17.7° ramp. R3 guides round the entrance and throat of the 150 to 94 mm funnel. A sprung pressure plate holds the stack above a bottom feed roller. Over the transparent left bin, the pressure plate lifts and one servo opens the floor and feeder assembly downwards by 87°. Gravity drops the cards onto a damped liner. The door closes before the next shoe change.
 
 ```
 uv venv .venv && uv pip install --python .venv/bin/python mujoco numpy
@@ -71,30 +71,30 @@ uv venv .venv && uv pip install --python .venv/bin/python mujoco numpy
 
 The [ARRISE LIVE challenge](https://challenge.arriselive.com/) calls for a complete deal, player decisions, dealer reveal and clearing. This replay is one deterministic round of seven-player S17 blackjack. The first 16 cards go to seven spots and the dealer in two laps. The dealer shows a six, so this hand needs no peek. S2 hits, S3 doubles and S4 has a natural. The dealer reveals a ten, draws a three on 16, and stands on 19. The overlay settles one unit per spot, a two-unit double and a 3:2 natural. The cut threshold is assumed reached in this example, so the shuttle runs after collection. Decision pauses are shortened for viewing.
 
-`physics/round_plan.py` drives both the physical sequence and the score overlay using `twin.model`. For this replay the hole card is prepared face down inside the cassette. The shutter is animated, internal separation and turning are assumed, and the remaining stack is hidden. Ordinary face-up cards can be seen as each one is presented. A small cup cannot provide the full transit concealment of the original ACE-7 paddle. The viewer masks the hole card until its simulated normal turns upward, with the score updated on completion of the reveal. This is a local replay with the card order embedded, unsuitable for securing a live game.
+`physics/round_plan.py` drives both the physical sequence and the score overlay using `twin.model`. Open `gripper3d/dist/player.html`, choose **Oyuncu** in the engineering view or append `?cam=player` for the fixed player camera. S3 starts with a virtual £249.11, bets £5, doubles and finishes with £259.11. The X button or Escape returns to the engineering view. The viewer masks the hole card until its simulated normal turns upward, with the score updated on completion of the reveal. This is a local replay with the card order embedded, unsuitable for securing a live game.
 
-Selected geometry follows the [Epson GX10-C854S tabletop model, GX manual Rev.11 pp. 333–339, 417](https://files.support.epson.com/far/docs/e_gx_robot_r11.pdf#page=339) and [GX10C specifications](https://epson.com/For-Work/Robots/SCARA/GX10C-SCARA-Robot/p/RGX10-C651SST8). The two horizontal links are 450 and 400 mm. The 180 mm Z option falls short of the observed 199.24 mm travel, so the model uses 420 mm. The shoulder sits 60 mm behind the origin facing +Y. The tool is clocked 180° on the shaft. Maximum wrist radius is 758.38 mm. J1/J2/J3/J4 peaks are 125.31°, 137.79°, 292.20 mm from home and 347.52°. These are sampled position checks for one round. Continuous operation needs a wrist rewind strategy, pedestal clearance and dynamic validation.
+Selected geometry follows the [Epson GX10-C854S tabletop model, GX manual Rev.11 pp. 333–339, 417](https://files.support.epson.com/far/docs/e_gx_robot_r11.pdf#page=339) and [GX10C specifications](https://epson.com/For-Work/Robots/SCARA/GX10C-SCARA-Robot/p/RGX10-C651SST8). The two horizontal links are 450 and 400 mm. The model uses the 420 mm stroke. The shoulder sits 60 mm behind the origin facing +Y. The tool is clocked 225° on the shaft. Maximum wrist radius is 742.38 mm. J1/J2/J3/J4 peaks are 129.33°, 150.68°, 292.20 mm from home and 354.34°. These are sampled position checks for one round. Continuous operation needs a wrist rewind strategy, pedestal clearance and dynamic validation.
 
 The opening time metric uses release intervals, including time to the first release. Extra cards are timed from the request to release. The shoe metric times the shuttle only. These numbers exclude studio integration and are not P99 cycle measurements.
 
 | Criterion | Simulated | Target |
 |---|---|---|
-| Deal, slowest card | 605 ms (mean 494 ms) | < 650 ms |
-| Table clear, 19 cards in the scoop | 3.27 s | < 5 s |
-| Cleanup incl. dump, 19 cards in the bin | 4.91 s | < 5 s |
-| Shoe change | 1.04 s | < 30 s |
+| Deal, slowest card | 649 ms (mean 621 ms) | < 650 ms |
+| Table clear, 19 cards in the scoop | 3.24 s | < 5 s |
+| Cleanup incl. dump, 19 cards in the bin | 4.98 s | < 5 s |
+| Shoe change | 1.05 s | < 30 s |
 
 ### Viewer and validation
 
-Open `gripper3d/dist/gripper.html` in a WebGL2 browser. The twelve chapters follow the recording at 0.25× by default. Choose **Takip** for the tool camera, **Otomatik** for directed shots, or drag to orbit. **Fizik raporu** opens the check details. For a paused inspection, append `?t=9.5` (hole card), `?t=13.85` (turn), `?t=15.4` (settlement) or `?t=20.7` (dump).
+Open `gripper3d/dist/gripper.html` in a WebGL2 browser. The twelve chapters follow the recording at 0.25× by default. Choose **Takip** for the tool camera, **Otomatik** for directed shots, or drag to orbit. **Fizik raporu** opens the check details. For a paused inspection, append `?t=11.6` (hole card), `?t=15.88` (turn), `?t=17.5` (settlement) or `?t=22.92` (dump).
 
 The playback uses measured body poses for the tool, gripper, scoop, rollers, pressure plate, carriage and cards. The two arm links follow the tool via inverse kinematics. Bearings follow the roller slides independently of shaft rotation. The arm housings, cables, fasteners, spring coils and guide hardware are visual details. The arm and these details are outside the contact simulation.
 
 - MuJoCo 4.1.0 at 0.25 ms passes all 13 checks in this round. A 1 ms card contact time constant resolves the layers under pressure. The test verifies three dealer cards followed by seven player hands, with each successive group below all prior groups at the pre-dump snapshot (9/9). All card corners must fit inside the bin at the dump deadline and again at the end of the shuttle move, allowing 0.05 mm of contact compliance.
-- `npm test` in `gripper3d` runs the renderer's assembly transforms for every recorded frame. It checks arm reach and stroke, elbow and wrist alignment, flange, ram, scoop hinge, flipper and all three bearing axes. The maximum measured offset in 2,312 frames was 0.0147 mm against a 0.05 mm tolerance.
+- `npm test` in `gripper3d` runs the renderer's assembly transforms for every recorded frame. It checks arm reach and stroke, elbow and wrist alignment, flange, ram, scoop hinge, flipper and all three bearing axes. The maximum measured offset in 2,558 frames was below 0.02 mm against a 0.05 mm tolerance.
 
 ### Limits
 
 - These are simulated results for a single scripted round. Rigid card boxes, assumed friction and compliant contact still allow transient overlap. The vacuum is an ideal switched weld with a separate estimated capacity check. Seal loss, peel torque and card flex require bench testing. The stacking check concerns group order before discharge. No bending, air drag or real hardware tolerances are modeled.
-- The nominal deal profile uses 4 m/s and 45 m/s². With vertical blends the sampled 3D tool command peaks at 4.05 m/s and 149.44 m/s². Actuator feasibility, torques, arm collisions and thermal limits have not been verified. The finger cam is a push-only actuator and remaining cards inside each cassette are static.
-- Tipping overlaps the last 0.12 s of the approach. Cleanup margin is only 0.09 s.
+- Explicitly timed moves during the deal bypass the default velocity and acceleration settings. At 0.25 ms sampling the commanded tool peaks at 11.74 m/s and 347.62 m/s². The simulated 649 ms cycle leaves just 1 ms margin. Torque, velocity, pedestal clearance, arm collisions and thermal limits require separate validation before applying these commands to hardware. The reserve cassette is a static stack on the moving carriage.
+- The pickup-to-bin sequence has about 0.02 s of cleanup margin in this round. The floor hinge, contact damping and spring loads are design assumptions.
