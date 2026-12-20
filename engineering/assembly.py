@@ -1,10 +1,14 @@
 """EOAT interface layout, mm. Run with CadQuery, supply manufacturer's files as arguments."""
 
 import json
+import math
 import sys
 from pathlib import Path
 
 import cadquery as cq
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from physics.passive import LEAD, RISE, profile
 
 out = Path(sys.argv[1])
 out.mkdir(parents=True, exist_ok=True)
@@ -14,10 +18,10 @@ parts = []
 silver, ink, brass, blue, red, cyan, white = (
     "a8b7c8",
     "283545",
-    "efa752",
-    "3075a5",
+    "be9153",
+    "465463",
     "c4484d",
-    "36baac",
+    "347891",
     "fff7dc",
 )
 
@@ -28,7 +32,9 @@ def add(k, title, shape, color=silver, group="base", kind="Ölçü zarfı"):
         shape = shape.cut(tool)
 
     if title in ("Taşıyıcı", "Z flanşı"):
-        clear(box((80, 0, 20), (9.2, 9, 38)))
+        clear(box((80, 0, 20), (18, 15, 38)))
+        for side in (-1, 1):
+            clear(box((56, side * 23.5, 20), (26, 10, 25)))
     if title == "Sol yan taşıyıcı":
         for n, u in parts:
             if n.startswith("S3") and meshes[int(n[-3:]) - 1]["name"] == "Huni":
@@ -46,6 +52,15 @@ def add(k, title, shape, color=silver, group="base", kind="Ölçü zarfı"):
         clear(cyl((-182, 0, -64), 2.8, 170, "y"))
         for sy in (-54, 54):
             clear(box((-182, sy, -63), (8, 5, 12)))
+    if title == "Y konsolu":
+        for y in (54, 123, 150):
+            for x in (-17, 17):
+                clear(cyl((x, y, 18), 3, 12))
+    if title == "MGN7 ray":
+        x = shape.Center().x
+        for y in (59, 74, 89, 104, 119):
+            clear(cyl((x, y, 1.5), 1.25, 8))
+            clear(cyl((x, y, 0), 2.1, 2.4))
     name = k + "-" + str(len(parts) + 1).zfill(3)
     parts.append((name, shape))
     asm.add(
@@ -108,7 +123,13 @@ def belt(x, y, z, X, Z, r, w, group):
         add(
             "B1",
             "Kasnak",
-            cyl((u, y, v), r - 0.5, w + 1, "y", 5 if u == -100 else 2.5),
+            cyl(
+                (u, y, v),
+                r - 0.5,
+                w + 1,
+                "y",
+                5 if u == -100 else (1 if v == -21.15 else 2.5),
+            ),
             brass,
             group,
         )
@@ -116,12 +137,86 @@ def belt(x, y, z, X, Z, r, w, group):
 
 oem = "Üretici STEP"
 rfq = "OEM teklif"
+drawing = "Üretici çiziminden modellenmiş"
+metal = "c0c6c9"
+rubber = "272c35"
+pcb = "185246"
+
+
+def compound(seq):
+    return cq.Compound.makeCompound(seq)
+
+
+def axisMotor(x, y, z, side, short=False):
+    key, grp = ("R3", group) if short else ("R1", "slide")
+    L = 14 if short else 17
+
+    def pos(t):
+        return (x, y + side * t, z)
+
+    def disk(t, r, h, b=0):
+        return cyl(pos(t), r, h, "y", b)
+
+    def piece(n, sh, c):
+        add(key, n, sh, c, grp, drawing)
+
+    bores = [
+        cyl((x + 9 * math.sin(a), y + side * 1.5, z + 9 * math.cos(a)), 1, 4, "y")
+        for a in (0, 2.0944, -2.0944)
+    ]
+    face = disk(1.5, 11, 3, 1)
+    for h in bores:
+        face = face.cut(h)
+    piece("ECX FLAT 22 " + ("S" if short else "L") + " • M2 × 3", face, metal)
+    piece("Ø8 merkezleme", disk(-0.85, 4, 1.7, 1), silver)
+    piece("Ø2 çıkış mili", disk(-3.5, 1, 13), metal)
+    piece("PCB • Hall", disk(3.65, 10, 1.3), pcb)
+    can = disk((4.3 + L - 0.6) / 2, 10.9, L - 4.9)
+    piece("Rotor çanı", can, rubber)
+    piece("Denge halkası", disk(L - 0.30, 10.4, 0.6, 3), silver)
+    piece("Merkez", disk(L - 0.3, 3, 0.6), ink)
+    # PCB exits downwards on the drive and upwards on the roller motors.
+    dz = 1 if short else -1
+    piece(
+        "Hall bağlantısı",
+        box((x, y + side * 3.65, z + dz * 12.7), (15, 1.3, 5.4), 0.15),
+        pcb,
+    )
+    piece(
+        "Faz soketi",
+        box((x, y + side * 7.7, z + dz * 13.4), (12, 6.8, 4.2), 0.4),
+        "e7e6dc",
+    )
+    for j, c in enumerate(["262932", "c28037", "814241"]):
+        piece(
+            "Faz kablosu",
+            cyl((x + (j - 1) * 2.8, y + side * 14.55, z + dz * 13.4), 0.7, 6.9, "y"),
+            c,
+        )
+
+
+def fastener(x, y, z, axis="z", r=1.8):
+    sh = cyl((x, y, z), r, 1.2, axis)
+    recess = (
+        cq.Workplane("XY" if axis == "z" else "XZ")
+        .polygon(6, r)
+        .extrude(2, both=True)
+        .val()
+        .translate((x, y, z))
+    )
+    return sh.cut(recess)
+
+
+def loadfile(filename):
+    return cq.importers.importStep(str(Path("out/oem") / filename)).val().Solids()
+
+
 # Main carrier and wrist
 plate = box((-7, 0, 18.5), (186, 86, 5), 2).cut(cyl((56, 0, 18), 20, 20))
 for x in [-20, 20]:
     for y in [-20, 20]:
         plate = plate.cut(cyl((x, y, 18), 2.3, 20))
-        add("H1", "M4", cyl((x, y, 24), 3.5, 4), ink)
+        add("H1", "M4", fastener(x, y, 21.6, r=3.5), ink)
 add("F1", "Taşıyıcı", plate, silver, "base", rfq)
 add("F1", "Bilek adaptörü", cyl((0, 0, 26), 24, 10, "z", 11), ink, "base", rfq)
 add("F1", "Y konsolu", box((0, 112, 18.5), (68, 138, 5), 2), silver, "base", rfq)
@@ -132,24 +227,73 @@ for x in (-27, 27):
     add("L2", "MGN7C araba", box((x, 81, -3.5), (17, 23, 5), 1), blue, "slide")
 add("F2", "Servo köprüsü", box((0, 81, -8), (70, 22, 4), 1), silver, "slide", rfq)
 add("F2", "Arka bağlantı", box((0, 103, -21.15), (34, 6, 36), 1), silver, "slide", rfq)
+# OEM envelope at mid-stroke. Separate flange and stator at the exposed
+# neck, extended by 6 mm for the inserted pose. No guessed winding internals.
+motor = cq.importers.importStep(sys.argv[2]).val()
+front = motor.intersect(box((0, 3.175, 0), (50, 6.35, 50)))
+rear = motor.intersect(box((0, 36.002, 0), (50, 40, 50)))
 add(
     "L1",
-    "LVCM 038 • orta konum geometrisi",
-    cq.importers.importStep(sys.argv[2]).val().translate((0, 106, -21.15)),
+    "LVCM 038 • itici flanş",
+    front.translate((0, 106, -21.15)),
+    metal,
+    "slide",
+    "Üretici STEP • bölünmüş",
+)
+add(
+    "L1",
+    "LVCM 038 • gövde",
+    rear.translate((0, 112, -21.15)),
     blue,
     "base",
-    oem,
+    "Üretici STEP • bölünmüş",
+)
+add(
+    "L1",
+    "Bobin kovanı",
+    cyl((0, 120.176, -21.15), 15.494, 15.652, "y"),
+    metal,
+    "base",
+    "Strok zarfı",
 )
 add(
     "F1",
     "Sabit motor flanşı",
-    box((0, 163.102, -12.075), (46, 6, 56.15), 1),
+    box((0, 169.102, -12.075), (46, 6, 56.15), 1),
     silver,
     "base",
     rfq,
 )
-add("R1", "ECX FLAT 22 L", cyl((0, 85, -21.15), 11, 30, "y"), ink, "slide")
-add("R1", "Motor mili", cyl((0, 65, -21.15), 2.5, 10, "y"), silver, "slide")
+axisMotor(0, 70, -21.15, 1)
+add(
+    "F2", "Motor arka mesnedi", box((0, 94, -21.15), (21, 12, 22), 1), ink, "slide", rfq
+)
+for side in [-1, 1]:
+    add(
+        "F2",
+        "Motor kulağı",
+        box((side * 12.25, 69, -21.15), (5, 2, 12), 0.4),
+        silver,
+        "slide",
+        rfq,
+    )
+    add(
+        "H1",
+        "M2 • tespit",
+        fastener(side * 7.794, 69.4, -25.65, "y", 1.3),
+        metal,
+        "slide",
+    )
+add(
+    "F2",
+    "Ön flanş",
+    cyl((0, 68.85, -21.15), 9.75, 2.3, "y", 6.1)
+    .cut(cyl((7.794, 69, -25.65), 1.35, 5, "y"))
+    .cut(cyl((-7.794, 69, -25.65), 1.35, 5, "y")),
+    silver,
+    "slide",
+    rfq,
+)
 for x in (-14, 14):
     add(
         "F2",
@@ -171,57 +315,131 @@ for y in (72, 80):
     add("R2", "685 rulman", cyl((0, y, -61.15), 5.5, 4, "y", 2.5), silver, "slide")
 add("R2", "Tahrik mili", cyl((0, 71, -61.15), 2.5, 28, "y"), ink, "spin")
 belt(0, 64, -61.15, 0, -21.15, 6.366, 6, "slide")
-add("R1", "Enkoder uzantısı", cyl((0, 57, -21.15), 2.5, 6, "y"), silver, "slide")
-add("E1", "RCDM ölçüm diski", cyl((0, 55, -21.15), 15, 1, "y", 2.5), brass, "spin")
-add("E1", "Optik kafa", box((0, 49, -29), (15, 7, 9), 1), blue, "slide")
+# OEM optical scale and top-exit readhead selected from the manufacturer's
+# reference assembly, excluding both the alternative head and the cable space.
+rcdm = loadfile("rcdm.step")
+
+
+def radial(sh):
+    return (
+        sh.translate((-17.15, -10.25, -45.2))
+        .rotate((0, 0, 0), (1, 0, 0), 90)
+        .translate((0, 59, -21.15))
+    )
+
+
+add("E1", "RCDM • Ø30", radial(rcdm[2]), brass, "slide", oem)
+add("E1", "ATOM DX • 20 µm", radial(rcdm[3]), ink, "slide", oem)
+add("F2", "Disk adaptörü", cyl((0, 59.5, -21.15), 4, 1, "y"), metal, "slide", rfq)
 add(
     "F2",
     "Okuma kafası braketi",
-    box((0, 49, -9.9), (16, 7, 29.2), 1),
+    box((14, 49, -10.25), (5, 5, 1.3), 0.4),
     silver,
     "slide",
     rfq,
 )
-for x in (-1, 1):
+add("F2", "Kafa konsolu", box((14, 59, -7.8), (5, 22, 3.6), 0.5), ink, "slide", rfq)
+rt = loadfile("rtlf--109965")
+for idx in (3, 4, 6):
+    sh = rt[idx].translate((33.57, -73.75, -47.09)).rotate((0, 0, 0), (0, 1, 0), 90)
     add(
         "E2",
-        "Lineer ölçek" if x == 1 else "Kablo kanalı",
-        box((x * 33, 90, 9), (2, 72, 8)),
-        brass if x == 1 else ink,
+        "ATOM DX • Y" if idx == 6 else "RTLF • Y",
+        sh.translate((38, 81, 1)),
+        ink if idx == 6 else brass,
+        "slide" if idx == 6 else "base",
+        oem,
     )
-add("E2", "Y okuma kafası", box((39.6, 81, 1), (8, 16, 14), 1), blue, "slide")
-add("F3", "Çene göbeği", cyl((0, 56, -61.15), 8, 4, "y", 2.5), ink, "spin", rfq)
-for sign in [-1, 1]:
+    sh = sh.rotate((0, 0, 0), (1, 0, 0), 90)
+    add(
+        "E2",
+        "ATOM DX • Z" if idx == 6 else "RTLF • Z",
+        sh.translate((83, 0, 6 if idx == 6 else 52)),
+        ink if idx == 6 else brass,
+        "pad" if idx == 6 else "vac",
+        oem,
+    )
+add("F2", "Y cetvel mesnedi", box((36.95, 57, 1), (2, 100, 13), 0.3), ink, "base", rfq)
+add("F3", "Ø5 göbek", cyl((0, 56, -61.15), 8, 4, "y", 2.5), ink, "spin", rfq)
+add("F3", "Mil tespit ucu", cyl((0, 55.5, -61.15), 2.5, 3, "y"), metal, "spin", rfq)
+
+
+# Static STEP shows a 0.30 mm card between parallel contact lands.
+# Independent guided shoes slide on two posts against passive springs.
+def shoe(a, b, sgn):
+    def yz(u, h):
+        return (34 + u, -61.15 + sgn * (0.15 + h))
+
+    w = (
+        cq.Workplane("YZ")
+        .moveTo(*yz(0, RISE + a))
+        .threePointArc(yz(LEAD / 2, profile(LEAD / 2) + a), yz(LEAD, a))
+        .lineTo(*yz(16, a))
+        .lineTo(*yz(16, b))
+        .lineTo(*yz(LEAD, b))
+        .threePointArc(yz(LEAD / 2, profile(LEAD / 2) + b), yz(0, RISE + b))
+        .close()
+    )
+    return w.extrude(11, both=True).val()
+
+
+for sign, label in [(1, "Üst"), (-1, "Alt")]:
+    add("J1", label + " • düz silikon", shoe(0, 0.3, sign), "363d42", "spin", rfq)
+    blade = shoe(0.30, 1.20, sign)
+    for x in (-8, 8):
+        blade = blade.cut(cyl((x, 47, -61.15), 0.88, 10))
+    add("F3", label + " • pasif pabuç", blade, metal, "spin", rfq)
     add(
         "F3",
-        "Yuvarlatılmış parmak",
-        box((0, 44, -61.15 + sign * 1.05), (24, 20, 1.2), 0.55),
-        silver,
+        label + " • yay köprüsü",
+        box((0, 50.5, -61.15 + sign * 6.6), (21, 9, 1.2), 0.35).cut(
+            box((0, 55, -61.15), (18, 2, 20))
+        ),
+        ink,
         "spin",
         rfq,
     )
+    for x in (-8, 8):
+        add(
+            "J3",
+            label + " • kılavuz pim",
+            cyl((x, 47, -61.15 + sign * 3.25), 0.72, 5.50),
+            silver,
+            "spin",
+            rfq,
+        )
+        helix = cq.Wire.makeHelix(1.08, 4.32, 1.42)
+        coil = (
+            cq.Workplane("XZ")
+            .center(1.42, 0)
+            .circle(0.16)
+            .sweep(helix, isFrenet=True)
+            .val()
+        )
+        add(
+            "J3",
+            label + " • baskı yayı",
+            coil.translate((x, 47, -61.15 + (1.515 if sign > 0 else -5.835))),
+            brass,
+            "spin",
+            rfq,
+        )
+        add(
+            "F3",
+            label + " • ayar vidası",
+            fastener(x, 47, -61.15 + sign * 7.8, r=1.45),
+            silver,
+            "spin",
+            rfq,
+        )
+for x in (-9.3, 9.3):
     add(
-        "J1",
-        "Silikon temas pedi",
-        box((0, 44, -61.15 + sign * 0.30), (23, 19, 0.3), 0.12),
-        cyan,
-        "spin",
-        rfq,
+        "F3", "Arka çatal", box((x, 52, -61.15), (2.4, 4, 12), 0.4), silver, "spin", rfq
     )
-add("J2", "Açma pistonu • kam arayüzü", cyl((-23, 63, -29), 5, 36), blue, "slide")
-add("J2", "Kam iticisi", cyl((-23, 63, -52), 2, 10), silver, "slide")
-add("F3", "Kam taşıyıcı", box((-23, 73, -24), (13, 10, 28), 0.5), ink, "slide", rfq)
-for x in (-8, 8):
-    add(
-        "J3",
-        "Yay",
-        cq.Solid.makeCylinder(1.7, 6, (x, 51, -59)).cut(cyl((x, 51, -56), 1.3, 8)),
-        brass,
-        "spin",
-    )
-add("F3", "Yay üst bağı", box((0, 52, -52.5), (20, 6, 1), 0.3), ink, "spin", rfq)
-add("F3", "Kam çatalı", box((-14, 59, -58), (14, 2, 2), 0.5), silver, "slide", rfq)
-add("F3", "İtici köprü", box((-23, 61, -58), (4, 6, 2), 0.5), silver, "slide", rfq)
+add(
+    "F3", "Taşıyıcı bağ", box((0, 52.4, -61.15), (16.2, 3.2, 10), 0.5), ink, "spin", rfq
+)
 add(
     "REF",
     "Kart • 63 × 88",
@@ -231,42 +449,215 @@ add(
     "Referans",
 )
 # Vacuum axis
-add("Z1", "NCC20-15-027-1RC", cyl((56, 0, 65.65), 19.05, 95.3), blue, "vac")
-add("F4", "Z flanşı", cyl((56, 0, 24), 26, 6, "z", 19.05), silver, "vac", rfq)
-add("Z1", "Hareketli bobin uzantısı", cyl((56, 0, -6.9), 7, 47.8), ink, "pad")
-add("F4", "Z traversi", box((28, 0, -33.3), (80, 16, 5), 1), silver, "pad", rfq)
-add("V1", "SUF 25 • G1/8 IG", cyl((0, 0, -45.9), 7, 20.2), brass, "pad")
-add("V1", "SUF 25 • SI 55", cq.Solid.makeCone(14.1, 7, 5, (0, 0, -61)), red, "pad")
+# H2W 30-0769 Rev A. 28 x 38.1 x 95.3 mm open-frame actuator.
+# Origin at the plate face. Internal pole spaces estimated from the elevation.
+for sign in [-1, 1]:
+    shoeZ = box((56 + sign * 11.25, 0, 68.65), (5.5, 38.1, 83.3), 0.45)
+    for y in [-7, 7]:
+        for z in [49.6, 87.7]:
+            shoeZ = shoeZ.cut(cyl((56 + sign * 11.25, y, z), 1.42, 8, "x"))
+    add("Z1", "NCC20-15-027-1RC • kutup", shoeZ, ink, "vac", drawing)
+    add(
+        "Z1",
+        "Mıknatıs",
+        box((56 + sign * 7.1, 0, 68.65), (2.8, 34, 81), 0.25),
+        metal,
+        "vac",
+        drawing,
+    )
+    cap = box((56, 0, 68.65 + sign * 44.65), (28, 38.1, 6), 0.55)
+    for x in [-6.35, 6.35]:
+        for y in [-10.9, 10.9]:
+            cap = cap.cut(cyl((56 + x, y, 68.65 + sign * 44.65), 1.4, 8))
+    add("Z1", " uç plakası", cap, metal, "vac", drawing)
+    add(
+        "Z1",
+        "Bobin yanağı",
+        box((56, sign * 20.8, 58.05), (11, 4, 25.4), 0.6),
+        rubber,
+        "pad",
+        drawing,
+    )
+    add(
+        "F4",
+        "Çift kol",
+        box((56, sign * 24.3, 19.975), (8, 3, 101.55), 0.45),
+        silver,
+        "pad",
+        rfq,
+    )
+    for z in (50.45, 65.65):
+        add("H1", "Kızak vidası", fastener(56, sign * 26.4, z, "y"), metal, "pad")
+add(
+    "Z1",
+    "Hareketli bobin",
+    box((56, 0, 58.05), (9, 37.6, 25.4), 0.6),
+    brass,
+    "pad",
+    drawing,
+)
+add("F4", "Alt travers", box((56, 0, -33.3), (14, 54, 5), 0.8), silver, "pad", rfq)
+add("F4", "Z traversi", box((18.5, 0, -33.3), (61, 16, 5), 1), silver, "pad", rfq)
+add("F4", "Kızak kolu", box((68.5, 0, -33.3), (11, 12, 5), 0.5), silver, "pad", rfq)
+# SUF25 revolved sealing lip and hexagonal SC 040.
+cup = (
+    cq.Workplane("XZ")
+    .polyline(
+        [
+            (2.05, -48.9),
+            (8, -48.9),
+            (8, -52.5),
+            (9.1, -54.4),
+            (12.5, -57.5),
+            (14.1, -61),
+            (12.5, -61),
+            (11, -58.5),
+            (6, -55),
+            (2.05, -55),
+        ]
+    )
+    .close()
+    .revolve()
+    .val()
+)
+add("V1", "SUF 25 • SI 55", cup, "a84937", "pad", drawing)
+add(
+    "V1",
+    "SC 040 • G1/8 IG",
+    cq.Workplane("XY")
+    .polygon(6, 16.1658)
+    .extrude(13.1)
+    .val()
+    .translate((0, 0, -48.9))
+    .cut(cyl((0, 0, -42), 2.05, 17)),
+    metal,
+    "pad",
+    drawing,
+)
 add("V3", "G1/8 • Ø4", cyl((0, 0, -26.8), 5, 8), brass, "pad")
-add("V2", "SCPMc 07", box((-55, 0, 53.65), (12, 76.5, 65.3), 1), ink, "vac")
-add("V4", "Vakum sensörü", box((-76, 6, 36), (30, 30, 30), 1), blue, "vac")
+# SCPMc body, three Ø4 ports and M8 plug. Functional geometry is external.
+add(
+    "V2",
+    "SCPMc 07 • Venturi",
+    box((-55, 0, 35), (12, 76.5, 28), 0.8),
+    ink,
+    "vac",
+    drawing,
+)
+add(
+    "V2",
+    "Valf adası",
+    box((-55, -2, 67.65), (12, 49, 37.3), 0.65),
+    blue,
+    "vac",
+    drawing,
+)
+add(
+    "V2",
+    "Gösterge çerçevesi",
+    box((-55, -2, 87.5), (11, 46, 2.4), 0.45),
+    rubber,
+    "vac",
+    drawing,
+)
+add("V2", "LED", box((-55, 5, 88.95), (9, 18, 0.5), 0.2), "2b7774", "vac", drawing)
+for y in (-16, -10):
+    add("V2", "Ayar tuşu", cyl((-55, y, 89.1), 2, 0.8), silver, "vac", drawing)
 for y in (-31, 31):
-    add("V3", "Ø4 port", cyl((-55, y, 90), 4, 7.4), brass, "vac")
+    add("V2", "Geçme rakor", cyl((-55, y, 53), 4.5, 8, "z", 2), metal, "vac", drawing)
+    add(
+        "V2",
+        "Kilit halkası",
+        cyl((-55, y, 57.75), 4.4, 1.5, "z", 2),
+        "3986af",
+        "vac",
+        drawing,
+    )
+add("V2", "M8 • 6 pin", cyl((-55, 44, 36), 4, 11.5, "y"), silver, "vac", drawing)
+add("V4", "Vakum sensörü", box((-76, 6, 36), (30, 30, 30), 1), blue, "vac")
+add("V4", "Basınç ekranı", box((-76, -9.6, 36), (26, 1.2, 18), 0.35), rubber, "vac")
+
+
 # Flexible route schematic. End fitting through utility port in frame.
-for p, q in zip(
-    [(0, 0, -22.8), (-34, 0, -15), (-55, -49, -8), (-55, -56, 78), (-55, -45, 100)],
-    [(-34, 0, -15), (-55, -49, -8), (-55, -56, 78), (-55, -45, 100), (-55, -31, 93.7)],
-):
-    add("V3", "Vakum hattı • rota", beam(p, q, 2), cyan, "vac", "Şematik")
+def tube(coords, r):
+    spine = cq.Edge.makeSpline([cq.Vector(*p) for p in coords])
+    return (
+        cq.Workplane(cq.Plane(origin=coords[0], normal=spine.tangentAt(0)))
+        .circle(r)
+        .sweep(cq.Workplane(obj=spine), isFrenet=False)
+        .val()
+    )
+
+
+add(
+    "V3",
+    "Vakum döngüsü",
+    tube(
+        [
+            (0, 0, -22.8),
+            (0, 0, -16),
+            (-18, -16, -7),
+            (-52, -53, 8),
+            (-55, -77, 44),
+            (-55, -64, 78),
+            (-55, -33, 71),
+            (-55, -31, 58.5),
+        ],
+        2,
+    ),
+    cyan,
+    "vac",
+    "Şematik",
+)
+add(
+    "V3",
+    "Besleme",
+    tube(
+        [(-55, 31, 58.5), (-55, 34, 72), (-45, 40, 89), (-15, 31, 105), (-9, 18, 134)],
+        2,
+    ),
+    ink,
+    "vac",
+    "Şematik",
+)
 add("L2", "Z rayı", box((78, 0, 20), (5, 7, 94)), silver, "vac")
 add("L2", "Z araba", box((73, 0, -19.3), (5, 17, 23)), blue, "pad")
-add("E2", "Z ölçeği", box((82, 0, 20), (2, 8, 90)), brass, "vac")
-add("E2", "Z okuma kafası", box((87, 0, -19), (8, 15, 12), 1), blue, "pad")
+
+
 # Two independent drives. Both transmit via the hinge line, one through
 # the stub and the other through a second belt to the tray.
 ak = cq.importers.importStep(sys.argv[3]).val()
 ak = ak.translate(ak.BoundingBox().center * -1)
-add("F1", "Z kılavuz mesnedi", box((87, 0, 27), (6, 26, 12), 1), ink, "vac", rfq)
-add("F4", "Alt kızak bağlantısı", box((71, 0, -33.3), (6, 12, 5)), silver, "pad", rfq)
+add(
+    "F1",
+    "Z cetvel desteği",
+    box((81.735, 0, 21.5), (2.47, 10, 99.5), 0.35),
+    silver,
+    "vac",
+    rfq,
+)
+add("F4", "Z okuyucu kolu", box((88, 0, -11), (7, 8, 13.5), 0.6), ink, "pad", rfq)
+add(
+    "F4", "Z okuyucu tabanı", box((88, 0, -24.275), (7, 8, 13.05), 0.6), ink, "pad", rfq
+)
+add("F4", "Z okuyucu mesnedi", box((83, 0, -33.3), (18, 9, 5), 0.6), silver, "pad", rfq)
 add(
     "F2",
-    "Enkoder konsolu",
-    box((0, 61.25, 4.7), (16, 17.5, 4), 1),
+    "Y okuyucu pedi",
+    box((43, 81, -5.911), (7, 13, 1.128), 0.25),
+    ink,
+    "slide",
+    rfq,
+)
+add(
+    "F2",
+    "Y okuyucu bağı",
+    box((41, 81, -8.25), (12, 13, 3.55), 0.45),
     silver,
     "slide",
     rfq,
 )
-add("F2", "Konsol dikmesi", box((0, 68, -1.65), (16, 4, 8.7), 1), silver, "slide", rfq)
+
 add("F1", "Menteşe traversi", box((-84, 0, 9), (8, 183, 14), 1), silver, "base", rfq)
 for side in [-1, 1]:
     add(
@@ -399,13 +790,15 @@ for x, z, r, w, s in [
 ]:
     group = "gate" if x == -163 else "scoop"
     add("S4", "PU rulo", cyl((x, 0, z), r, w, "y", 2), brass, group, rfq)
-    add("S5", "Rulo mili", cyl((x, 0, z), 2, 178, "y"), silver, group)
-    add("R3", "ECX FLAT 22 S", cyl((x, s * 100, z), 11, 22, "y"), ink, group)
+    add("S5", "Rulo mili", cyl((x, 0, z), 2, 160, "y"), silver, group)
+    axisMotor(x, s * 90, z, s, True)
+    add("S5", "Mil kaplini", cyl((x, s * 84, z), 3.7, 8, "y", 1), metal, group, rfq)
+    add("S5", "Rulman burcu", cyl((x, -s * 78, z), 3.2, 4, "y", 2), ink, group, rfq)
     add("S3", "Mesnet boynu", box((x, s * 79, z + 14), (12, 4, 6), 1), ink, group, rfq)
     add(
         "S3",
         "Motor braketi",
-        box((x, s * 85, z + 5), (18, 8, 24), 2).cut(cyl((x, s * 85, z), 2, 10, "y")),
+        box((x, s * 85, z + 5), (18, 8, 24), 2).cut(cyl((x, s * 85, z), 4.1, 10, "y")),
         silver,
         group,
         rfq,
@@ -414,17 +807,32 @@ add(
     "S3", "Sol yan taşıyıcı", box((-187, -75, -40), (60, 4, 6), 1), silver, "scoop", rfq
 )
 add("S3", "Sağ yan taşıyıcı", box((-177, 75, -40), (22, 4, 6), 1), silver, "scoop", rfq)
+for x in (-27, 27):
+    for y in (37, 91, 129):
+        add("H1", "Konsol vidası", fastener(x, y, 27.6), silver)
+for y in (-40, 40):
+    for x in (-87, -41, 20, 72):
+        add("H1", "Plaka vidası", fastener(x, y, 21.6), ink)
+# Compact stepped shaft shoulders on the flip pivot.
+for y in (68.5, 83):
+    add("R2", "Dayama burcu", cyl((0, y, -61.15), 4.6, 2, "y", 2.5), metal, "slide")
 asm.export(str(out / "ASTRA.step"))
+jaw = cq.Assembly(name="F3")
+for meta, (name, sh) in zip(meshes, parts):
+    if meta["group"] == "spin" and meta["id"] in ("J1", "J3", "F3"):
+        jaw.add(sh, name=name)
+jaw.export(str(out / "F3.step"))
 (out / "parts.json").write_text(json.dumps(meshes, separators=(",", ":")))
 print(len(meshes), "components")
 # Report solid overlaps; exclude shell geometry, schematic lines and reference card.
 hits = []
 bounds = [s.BoundingBox() for n, s in parts]
+solid = [bool(s.Solids()) for n, s in parts]
 for i, (a, u) in enumerate(parts):
-    if not u.Solids() or meshes[i]["kind"] in ("Referans", "Şematik"):
+    if not solid[i] or meshes[i]["kind"] in ("Referans", "Şematik"):
         continue
     for j, (b, v) in enumerate(parts[:i]):
-        if meshes[j]["kind"] in ("Referans", "Şematik") or not v.Solids():
+        if meshes[j]["kind"] in ("Referans", "Şematik") or not solid[j]:
             continue
         p, q = bounds[i], bounds[j]
         if all(

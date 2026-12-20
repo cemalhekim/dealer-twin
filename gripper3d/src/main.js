@@ -8,6 +8,7 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { CSS2DRenderer, CSS2DObject } from "three/addons/renderers/CSS2DRenderer.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 
+import { passiveAssembly } from "./passive.js";
 const DATA = window.SCENARIO;
 const META = DATA.meta;
 const FRAMES = DATA.frames;
@@ -533,6 +534,7 @@ scoopShell();
 
 const SKIP = new Set(["felt", "quill", "motor", "feed_motor", "rod"]);
 DATA.geoms.forEach((gm) => {
+  if (META.passive && (["tool", "pad", "feed", "rotor", "finger_up", "finger_down"].includes(gm.body) || gm.name==="servo")) return;
   if (SKIP.has(gm.name) || /^(wall_|floor[0-9]|fixed_ramp$|lip$)/.test(gm.name)) return;
   if (/^c\d\d_g$/.test(gm.name)) return; // cards get textured meshes below
   const mesh = geomMesh(gm);
@@ -618,7 +620,7 @@ let padGlow;
   const [radius, half] = pad.size;
   const rim = new THREE.Mesh(new THREE.TorusGeometry(radius - 0.00065, 0.0008, 10, 48), std(0xeb7523));
   rim.position.z = pad.pos[2] - half + 0.00065;
-  bodies.pad.add(rim);
+  if (!META.passive) bodies.pad.add(rim);
   padGlow = new THREE.Mesh(
     new THREE.TorusGeometry(radius, 0.00045, 8, 48),
     new THREE.MeshBasicMaterial({ color: 0x38e1ff, transparent: true, opacity: 0 }),
@@ -636,7 +638,7 @@ bodies.rotor.add(clampGlow);
 
 // ------------------------------------------------------------------ SCARA arm (visual): base behind the dealer
 const { root: arm, update: updateArm } = scara(world);
-const updateHardware = assembly(bodies, META.section);
+const updateHardware = META.passive ? passiveAssembly(bodies,META.section,window.EOAT) : assembly(bodies, META.section);
 
 // ------------------------------------------------------------------ labels
 const labels = [];
@@ -655,7 +657,7 @@ label(bodies.pad, "Vantuz Ø25 mm", [0, -0.05, 0.0], "", "pad");
 label(bodies.tool, "Voice-coil Z", [0.03, -0.04, 0.03], "", "coil");
 label(bodies.feed, "Lineer besleme 12 mm", [0, 0.03, 0.03], "", "feed");
 label(bodies.rotor, "Çevirme servosu 180°", [0, 0.02, 0.012], "", "servo_f");
-label(bodies.finger_up, "Yaylı parmak 2 N", [0, -0.02, 0.008], "accent", "finger");
+label(bodies.finger_up, META.passive ? "F3 · pasif çene" : "Yaylı parmak 2 N", [0, -0.02, 0.008], "accent", "finger");
 label(bodies.scoop, "Faraş", [-0.06, 0.09, 0.0], "", "scoop");
 label(bodies.scoop, "PTFE bıçak", [-0.125, -0.06, -0.04], "accent", "lip");
 label(bodies.scoop, "Köpük giriş silindiri", [-0.11, 0.085, 0.003], "", "roller");
@@ -668,7 +670,7 @@ label(bodies.magazine, "Sabit hazne · 416 kart", [0, -0.065, 0.105], "", "shoe"
 label(world, "Atık kutusu", [...META.bin.pos, 0.1], "", "bin");
 label(bodies.c16, "Kapalı kart", [0, -0.05, 0.005], "card", "hole");
 label(bodies.c08, "Açık kart", [0, -0.05, 0.005], "card", "up");
-const vacTag = label(bodies.pad, "VAKUM −20 kPa", [0, 0.05, 0.0], "vac", "vac");
+const vacTag = label(bodies.pad, META.passive ? "VAKUM −35 kPa" : "VAKUM −20 kPa", [0, 0.05, 0.0], "vac", "vac");
 // labels shown per step (keys), so each step names only the parts that act in it
 const STEP_LABELS = [
   ["pad", "coil", "feed", "servo_f", "finger", "shoe"], // 1 deal

@@ -41,3 +41,35 @@ class TestBench(unittest.TestCase):
         self.assertAlmostEqual(row(172)[6], 3.14159, places=3)
         self.assertEqual(row(195)[16], 1)
         self.assertFalse(bench.overloads)
+
+    def test_passive_tangent_and_flat(self):
+        from physics.passive import LEAD, profile
+
+        self.assertAlmostEqual(profile(0), 1.1)
+        self.assertAlmostEqual(profile(LEAD), 0)
+        self.assertLess(profile(LEAD - 1e-4) / 1e-4, 1e-4)
+        self.assertEqual(profile(16), 0)
+
+    def test_passive_entry_and_release(self):
+        from physics.run_scenario import run
+
+        s, marks, b = schedule("p35")
+        t = marks["flips"][0][0]
+        self.assertNotIn("cam", s.ctrl)
+        res = run(fps=10, script=(s, marks), drive=b, probe=b.probe, t_stop=t + 0.24)
+        self.assertNotIn(
+            "cam", [res["model"].actuator(i).name for i in range(res["model"].nu)]
+        )
+
+        def row(ms):
+            return b.log[round((t + ms / 1000) / DT)]
+
+        for col in (15, 30):
+            self.assertLess(abs(row(0)[col]), 0.00001)
+            self.assertTrue(0.00010 < row(40)[col] < 0.0002)
+            self.assertLess(abs(row(232)[col]), 0.00003)
+        self.assertGreater(min(row(50)[12:14]), 0.75)
+        self.assertEqual(row(195)[16], 1)
+        self.assertLess(row(0)[42], -0.995)
+        self.assertGreater(row(195)[42], 0.995)
+        self.assertFalse(b.overloads)

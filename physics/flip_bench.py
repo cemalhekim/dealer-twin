@@ -28,7 +28,35 @@ QUAL = dict(
     kpa=35,
 )
 HOT = dict(QUAL, mass=0.205, hot=1.25, bus=0.9, mu=0.45, delay=1, gain=0.90, seal=0.006)
+F3 = dict(
+    PROTO,
+    mass=0.180,
+    extend=True,
+    compliance=0.50,
+    limit=True,
+    passive=True,
+    preload=0.30,
+    spring=4000.0,
+    mu=0.48,
+    advance=0.020,
+    kpa=40,
+    draw_time=0.120,
+    settling=0.024,
+    dwell=0.232,
+)
 CASES = {
+    "draw2": F3,
+    "draw0": dict(F3, draw_time=0.095),
+    "draw1": dict(F3, draw_time=0.095, seal=0.006),
+    "draw3": dict(F3, draw_time=0.140),
+    "p6": dict(F3, seal=0.006),
+    "p35": dict(F3, kpa=35),
+    "pHot": dict(
+        F3, hot=1.25, bus=0.9, mu=0.45, delay=1, gain=0.90, seal=0.006, mass=0.205
+    ),
+    "pFast": dict(F3, dwell=0.0, settling=0.0),
+    "pSoft": dict(F3, spring=3000.0, preload=0.20),
+    "pSlow": dict(F3, scale=1.65),
     "base_hot": dict(HOT, kpa=20, wait=None),
     "base_lag": dict(QUAL, kpa=20, wait=None, delay=4),
     "base_seal": dict(QUAL, kpa=20, wait=None, seal=0.011),
@@ -134,9 +162,11 @@ class Bench:
         compliance=0,
         center=0,
         kpa=20,
+        passive=False,
         wait=None,
     ):
         self.compliance, self.center = compliance, center
+        self.passive = passive
         self.wait = wait
         self.kpa = kpa
         self.limit = limit
@@ -229,6 +259,10 @@ class Bench:
             "friction", f"{self.mu} .01 .0001"
         )
         root.find(".//geom[@name='servo_f']").set("mass", str(self.mass - 0.04 - 0.014))
+        if self.passive:
+            from .passive import retrofit
+
+            retrofit(root, self.spring, self.preload)
         return ET.tostring(root, encoding="unicode")
 
     def control(self, m, d, s):
@@ -321,6 +355,33 @@ class Bench:
                 self.overloads.append((d.time, demand))
                 self.broken = True
             self.reaction = max(self.reaction, float(np.linalg.norm(d.efc_force[6:9])))
+        if self.passive:
+            if not hasattr(self, "trace_ids"):
+                from .run_scenario import HOLE
+
+                names = [n for n, *_ in deal_plan()]
+                names.insert(
+                    next(
+                        j
+                        for j, (t, _) in enumerate(self.marks["flips"])
+                        if t == self.marks["turn_start"]
+                    ),
+                    names.pop(HOLE),
+                )
+                self.trace_ids = [d.body(n) for n in names]
+                self.origin = d.body("tool")
+                self.phase = 0
+            if (
+                self.phase + 1 < len(self.trace_ids)
+                and d.time > self.marks["flips"][self.phase][1] + 0.002
+            ):
+                self.phase += 1
+            card = self.trace_ids[self.phase]
+            inv = self.origin.xmat.reshape(3, 3).T
+            pose = [
+                *(1000 * (inv @ (card.xpos - self.origin.xpos))),
+                *(inv @ card.xmat.reshape(3, 3)).flat,
+            ]
         self.log.append(
             self.row
             + [
@@ -335,16 +396,20 @@ class Bench:
                 self.z.i,
             ]
             + [
-                d.actuator(n).force[0]
+                0.0 if self.passive and n == "cam" else d.actuator(n).force[0]
                 for n in ("scoop", "gate", "roller", "guide", "feeder", "cam")
             ]
             + self.load
+            + ([d.joint("lower").qpos[0], *pose] if self.passive else [])
         )
 
 
 def schedule(case):
-    s, m = build_scenario()
-    driver = Bench(m, **CASES[case])
+    cfg = CASES[case].copy()
+    s, m = build_scenario(
+        cfg.pop("dwell", 0.0), cfg.pop("draw_time", 0.095), cfg.pop("settling", 0.0)
+    )
+    driver = Bench(m, **cfg)
 
     def travel(p):
         if driver.advance and abs(p - 0.05) < 1e-8:
@@ -412,6 +477,8 @@ def schedule(case):
                 )
             elif k in ("release", "picks", "requests"):
                 m[k] = list(map(shift, v))
+    if driver.passive:
+        s.ctrl.pop("cam", None)
     return s, m, driver
 
 
@@ -547,7 +614,10 @@ def report(case, driver, raw, log):
         from .run_scenario import evaluate
 
         res["round"] = evaluate(
-            raw, [n for n, *_ in deal_plan()], driver.preload, driver.mu
+            raw,
+            [n for n, *_ in deal_plan()],
+            driver.preload + (driver.spring * 0.00015 if driver.passive else 0.0),
+            driver.mu,
         )
     (OUT / (case + ".json")).write_text(json.dumps(res, indent=2))
     print(

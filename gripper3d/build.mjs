@@ -2,7 +2,8 @@
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 
 const bundle = readFileSync("dist/bundle.js", "utf8");
-const data = readFileSync("data/scenario.json", "utf8");
+const passive = process.argv.includes("--passive");
+const data = readFileSync(passive ? "../out/cad/replay.json" : "data/scenario.json", "utf8");
 const S = JSON.parse(data);
 
 // side section of the scoop in the scoop (hinge) frame, mm, straight from the simulated model
@@ -120,7 +121,20 @@ ${ui}
 <script>${bundle}</script>
 </body></html>`;
 
+if(passive){
+ const parts=readFileSync("../out/cad/parts.json","utf8");
+ const page=html.replace("<script>window.SCENARIO=",()=>"<script>window.EOAT="+parts+";window.SCENARIO=")
+   .replace("−20 kPa ve model katsayılarıyla 3,14 N","−35 kPa model eşiği 5,37 N")
+   .replace("yaylı üst parmak 2 N ön yük, 25° pahlı uçlar, kam ile açılır","iki pasif pabuç, 2,2 mm giriş, 12,5 mm düz alan")
+   .replace("parmak 0,8","parmak 0,48")
+   .replace("Parmakları açan kam yalnızca itebilen bir aktüatörle temsil edildi.","Kartın kenarı pabuçları açar. Yaylar kart çıkarken kapanır.")
+   .replace("parmaklar bırakır","kızak çekilir");
+ mkdirSync("../out/exports",{recursive:true});
+ writeFileSync("../out/exports/ASTRA-Blackjack.html",page);
+} else {
 mkdirSync("dist", { recursive: true });
 writeFileSync("dist/gripper.html", html);
 writeFileSync("dist/player.html", html.replace("<body>", '<body data-camera="player">'));
 console.log(`dist/gripper.html ${(html.length / 1e6).toFixed(2)} MB, ${S.frames.length} frames, checks ${S.checks.filter((c) => c.ok).length}/${S.checks.length}`);
+
+}

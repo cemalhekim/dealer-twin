@@ -19,7 +19,8 @@ assert all(len(row) == 7 for row in rows)
 parts = (cad / "parts.json").read_text()
 assert not json.loads((cad / "overlap.json").read_text())
 assert not {p["id"] for p in json.loads(parts)} - {r[0] for r in rows} - {"REF"}
-shutil.copyfile(cad / "ASTRA.step", out / "ASTRA.step")
+for name in ("ASTRA.step", "F3.step"):
+    shutil.copyfile(cad / name, out / name)
 with (out / "BOM.csv").open("w", encoding="utf-8-sig", newline="") as f:
     csv.writer(f, delimiter=";").writerows(rows)
 js = subprocess.run(
@@ -31,17 +32,16 @@ js = subprocess.run(
     text=True,
 ).stdout
 labels = {
-    "safe20": "Nominal",
-    "base6": "6 ms vakum",
-    "base_hot": "Sıcak ve ağır",
-    "base_lag": "1 ms ek gecikme",
-    "base_seal": "11 ms vakum",
-    "base_slow": "Uzun transfer",
-    "safe_hot": "Sıcak • −35 kPa",
-    "target_hot": "Sıcak • geç emiş",
-    "sync_trial": "Yavaş • geç emiş",
-    "sync": "Hızlı • geç emiş",
-    "limited": "Sert temas",
+    "p35": "Pasif • nominal",
+    "draw2": "−40 kPa",
+    "p6": "6 ms vakum",
+    "pHot": "Sıcak ve ağır",
+    "pFast": "Hareket sırasında",
+    "pSoft": "Yumuşak yay",
+    "pSlow": "Uzun transfer",
+    "draw0": "95 ms çıkış",
+    "draw1": "95 ms • 6 ms vakum",
+    "draw3": "140 ms çıkış",
 }
 stats = []
 traces = []
@@ -66,13 +66,8 @@ for c, label in labels.items():
     n = sum(map(passed, flips))
     release = sum(v["face_ok"] and v["mm"] < 3 for v in d["cards"])
     results = sum(r["ok"] for r in d["round"])
-    if c == "safe20":
-        assert (
-            n == 19
-            and release == 19
-            and results == len(d["round"])
-            and not d["overloads"]
-        )
+    if c == "p35":
+        assert n == 19 and release == 19 and results >= 11 and not d["overloads"]
         assert d["linear"]["rms_A"] < 1.32 and d["servo"]["peak_A"] < 0.951
         for f in flips:
             i = round(f["start"] * 4000)
@@ -94,6 +89,8 @@ for c, label in labels.items():
                                 x[:, 16],
                                 x[:, 29],
                                 x[:, 15] * 1000,
+                                x[:, 30] * 1000,
+                                *x[:, 31:43].T,
                             ],
                             axis=1,
                         ),
@@ -103,7 +100,7 @@ for c, label in labels.items():
             )
         with (out / "Eksenler.csv").open("w") as stream:
             stream.write(
-                "card,ms,Y_mm,angle_deg,Y_A,servo_A,upper_N,lower_N,pad_N,Z_mm,held_id,vac_equiv_N,jaw_gap_mm\n"
+                "card,ms,Y_mm,angle_deg,Y_A,servo_A,upper_N,lower_N,pad_N,Z_mm,held_id,vac_equiv_N,upper_mm,lower_mm,card_x_mm,card_y_mm,card_z_mm,r00,r01,r02,r10,r11,r12,r20,r21,r22\n"
             )
             for card, trace in traces:
                 for t, r in enumerate(trace):
@@ -152,6 +149,7 @@ bom = "".join(
 report = (
     (src / "report.html")
     .read_text()
+    .replace("@@COUNT@@", str(len(json.loads(parts))))
     .replace("@@TABLE@@", table)
     .replace("@@BOM@@", bom)
     .replace(

@@ -251,7 +251,7 @@ def place(S, marks=None):
     S.wait(0.010)
 
 
-def build_scenario():
+def build_scenario(flip_dwell=0.,draw_time=.095,settling=0.):
     sx, sy = SHOE["pos"]
     t = CARD["t"]
     S = Script((sx, sy, SHOE["standby"], 0.0))
@@ -278,12 +278,15 @@ def build_scenario():
         S.wait(.023)
         S.set("pad", P_UP+PICK_GAP-.00008,.008)
         S.wait(.026)
-        S.go((exit_x,sy,pickup_z,0.),dur=.095)
+        S.go((exit_x,sy,pickup_z,0.),dur=draw_time)
         S.set("pad", P_UP,.018)
         S.go((exit_x,sy,.283,0.),dur=.068)
         if k != HOLE:
+            if settling: S.wait(settling)
             flip_sequence(S, S.t, math.pi)
             marks["flips"].append((S.t,S.t+FLIP_T))
+            if flip_dwell:
+                S.wait(flip_dwell)
         # Explicit cycle times are kinematic commands. The 232 ms handoff
         # finishes in flight before the 25 ms placement stroke.
         S.go((x,y,plate_for_pad((layer+1)*t,E_CARRY),yaw),dur=.260,z="late")
@@ -469,6 +472,8 @@ def run(fps: int = 100, probe=None, t_stop=None, script=None, init_cards=None, d
     tool_mocap = model.body("tool_target").mocapid[0]
     cards = [n for n, *_ in shoe_cards()]
     actuators = ["pad", "feed", "flip", "cam", "scoop", "roller", "guide", "feeder", "press_lift", "gate"]
+    if getattr(drive,"passive",False):
+        actuators.remove("cam")
     act_id = {a: model.actuator(a).id for a in actuators}
     pad_geom = model.geom("pad_g").id
     roller_geom = model.geom("roller_g").id
@@ -526,7 +531,8 @@ def run(fps: int = 100, probe=None, t_stop=None, script=None, init_cards=None, d
         drive.initialize(data)
     apply(0.0)
     mujoco.mj_forward(model, data)
-    tracked = TRACKED + cards
+    passive = getattr(drive, "passive", False)
+    tracked = TRACKED + (["finger_down"] if passive else []) + cards
     frames = []
     dt = model.opt.timestep
     every = max(1, round(1.0 / fps / dt))
@@ -606,7 +612,7 @@ def run(fps: int = 100, probe=None, t_stop=None, script=None, init_cards=None, d
                 "t": round(data.time, 4),
                 "b": [[round(float(v), 5) for v in (*data.body(n).xpos, *data.body(n).xquat)] for n in tracked],
                 "c": {"vacuum": 1 if held["card"] else 0, "clamp": 1 if fing else 0,
-                      **{a: round(float(data.ctrl[act_id[a]]), 4) for a in ("roller", "guide", "scoop", "pad", "flip", "feed", "feeder", "gate")}},
+                      **{a: round(float(data.joint({"pad":"zpad"}.get(a,a)).qpos[0] if passive and a in ("feed","flip","pad") else data.ctrl[act_id[a]]), 6 if passive else 4) for a in ("roller", "guide", "scoop", "pad", "flip", "feed", "feeder", "gate")}},
             })
 
     pen = np.asarray(pen_series)
@@ -620,7 +626,7 @@ def run(fps: int = 100, probe=None, t_stop=None, script=None, init_cards=None, d
               "f_vac": held["f_vac"], "f_clamp": held["f_clamp"], "pen": pen_info, "foam": max_foam}
     if t_stop is not None:
         return {"raw": result, "data": data, "model": model, "frames": frames}
-    checks = evaluate(result, cards)
+    checks = evaluate(result, cards, drive.preload + drive.spring*.00015, drive.mu) if passive else evaluate(result, cards)
     return {"meta": {"fps": fps, "timestep": dt, "duration": round(t_end, 3), "mujoco": mujoco.__version__,
                      "shoe": SHOE, "bin": BIN, "tracked": tracked, "cards": cards,
                      "marks": {k: v for k, v in marks.items() if k not in ("release", "flips")},
