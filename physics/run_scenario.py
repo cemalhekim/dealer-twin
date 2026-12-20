@@ -450,10 +450,11 @@ def quat_to_mat(q):
 TRACKED = ["tool", "pad", "feed", "rotor", "finger_up", "scoop", "roller", "guide", "feeder", "presser", "magazine", "follower", "trapdoor", "liner"]
 
 
-def run(fps: int = 100, probe=None, t_stop=None, script=None, init_cards=None) -> dict:
+def run(fps: int = 100, probe=None, t_stop=None, script=None, init_cards=None, drive=None) -> dict:
     """init_cards: {name: (x, y, z, yaw, face_up)} overrides the start pose (development of single phases)."""
     script, marks = script or build_scenario()
-    model = mujoco.MjModel.from_xml_string(build_mjcf())
+    xml = build_mjcf()
+    model = mujoco.MjModel.from_xml_string(drive.configure(xml) if drive else xml)
     data = mujoco.MjData(model)
     for n, (x, y, z, yaw, up) in (init_cards or {}).items():
         adr = model.jnt_qposadr[model.body(n).jntadr[0]]
@@ -488,6 +489,8 @@ def run(fps: int = 100, probe=None, t_stop=None, script=None, init_cards=None) -
 
     def vacuum(t):
         on = script.ctrl_at("vacuum", t) > 0.5
+        if drive and drive.release(on):
+            on = False
         if on and held["card"] is None:
             for i in range(data.ncon):
                 con = data.contact[i]
@@ -495,6 +498,8 @@ def run(fps: int = 100, probe=None, t_stop=None, script=None, init_cards=None) -
                     other = con.geom2 if con.geom1 == pad_geom else con.geom1
                     if other in card_geom:
                         name = card_geom[other]
+                        if drive and not drive.sealed(name, t):
+                            continue
                         eq = model.equality(f"vac_{name}").id
                         rp, rq = relpose("pad", name)
                         model.eq_data[eq][3:6] = rp
@@ -514,7 +519,11 @@ def run(fps: int = 100, probe=None, t_stop=None, script=None, init_cards=None) -
         for a in actuators:
             data.ctrl[act_id[a]] = script.ctrl_at(a, t)
         vacuum(t)
+        if drive:
+            drive.control(model, data, script)
 
+    if drive:
+        drive.initialize(data)
     apply(0.0)
     mujoco.mj_forward(model, data)
     tracked = TRACKED + cards
@@ -531,7 +540,8 @@ def run(fps: int = 100, probe=None, t_stop=None, script=None, init_cards=None) -
     scoop_id = model.body("scoop").id
     hole_id = model.body(card_name(HOLE)).id
     while data.time < t_end:
-        apply(data.time)
+        if step or not drive:
+            apply(data.time)
         mujoco.mj_step(model, data)
         step += 1
         # Gate the visible value on the measured normal, not servo command time.
@@ -643,7 +653,7 @@ def timing_summary(r):
             "cleanup_total": round(m["dump"] - t0, 3)}
 
 
-def evaluate(r, cards) -> list[dict]:
+def evaluate(r, cards, preload=2., friction=.8) -> list[dict]:
     out = []
     plan = deal_plan()
     tm = timing_summary(r)
@@ -679,9 +689,9 @@ def evaluate(r, cards) -> list[dict]:
     cap_vac = math.pi * PAD["r"]**2 * 0.8 * 20_000 * 0.4
     check("Vakum tutma kuvveti yeterli", r["f_vac"] < cap_vac,
           f"gereken en fazla {r['f_vac']:.3f} N; Ø25 mm vantuzda −20 kPa, %40 emniyetle {cap_vac:.1f} N")
-    cap_clamp = 2.0 * 2 * 0.8 * 0.5
+    cap_clamp = preload * 2 * friction * 0.5
     check("Parmak sıkma kuvveti yeterli", r["f_clamp"] < cap_clamp,
-          f"gereken en fazla {r['f_clamp']:.3f} N; 2 N yay × 2 yüzey × μ 0.8, %50 emniyetle {cap_clamp:.1f} N")
+          f"gereken en fazla {r['f_clamp']:.3f} N; {preload:g} N yay × 2 yüzey × μ {friction:g}, %50 emniyetle {cap_clamp:.1f} N")
 
     clear = tm["clear"]
     check("Masa temizliği < 5 s (19 kart faraşta)", clear is not None and clear < TARGETS["cleanup"],
