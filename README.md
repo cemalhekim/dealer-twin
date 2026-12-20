@@ -1,5 +1,9 @@
 # dealer-twin
 
+**[Güncel proje devri ve deney sonuçları](handoff.md)** · [F3 masa animasyonu](out/exports/ASTRA-Blackjack.html) · [Mekanik paket](out/exports/ASTRA-EOAT.zip)
+
+The current passive F3 run reaches 930 ms maximum and passes 11/13 internal checks. The 649 ms result below belongs to the earlier cam-driven reference. The integrated recycling dealer is a proposed next design.
+
 Digital twin of an automated 7-spot live Blackjack dealer, for the ARRISE LIVE Automated Dealer Challenge. The Monte Carlo model in `twin/` uses the following baseline. The [3D MuJoCo replay](#3d-gripper-design--physics-gripper3d-physics) below uses a separate single-cup design.
 
 - a **closed shoe box** in the dealer zone (cards face-up, top card read inside the box, hole card flipped inside the box);
