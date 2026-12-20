@@ -1,0 +1,8 @@
+*.step binary
+*.STEP binary
+out/oem/rtlf--109965 binary
+out/exports/** -text -diff
+gripper3d/dist/*.html -text -diff
+gripper3d/data/scenario.json -text -diff
+out/cad/parts.json -text -diff
+out/cad/replay.json -text -diff
