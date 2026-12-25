@@ -3,7 +3,8 @@ import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 
 const bundle = readFileSync("dist/bundle.js", "utf8");
 const passive = process.argv.includes("--passive");
-const data = readFileSync(passive ? "../out/cad/replay.json" : "data/scenario.json", "utf8");
+const integrated = !passive && !process.argv.includes("--reference");
+const data = readFileSync(integrated ? "../out/cad/integrated.json" : passive ? "../out/cad/replay.json" : "data/scenario.json", "utf8");
 const S = JSON.parse(data);
 
 // side section of the scoop in the scoop (hinge) frame, mm, straight from the simulated model
@@ -43,14 +44,21 @@ const row = (name, val, target) => `<tr><td>${name}</td><td>${val}</td><td>${tar
 const fmt = (v, ok) => Object.assign(new String(v), { ok });
 const timing = `<table class="tm"><tr><th>Ölçüt</th><th>Simülasyon</th><th>Hedef</th><th></th></tr>
 ${row("Kart başına dağıtım (en uzun)", fmt(`${Math.round(Math.max(...cyc) * 1000)} ms`, Math.max(...cyc) < tg.deal), `&lt; ${tg.deal * 1000} ms`)}
-${row("Kart başına dağıtım (ortalama)", fmt(`${Math.round((cyc.reduce((a, b) => a + b, 0) / cyc.length) * 1000)} ms`, true), "—")}
+${row("Kart başına dağıtım (ortalama)", fmt(`${Math.round((cyc.reduce((a, b) => a + b, 0) / cyc.length) * 1000)} ms`, cyc.reduce((a,b)=>a+b,0)/cyc.length < tg.deal), `&lt; ${tg.deal * 1000} ms`)}
 ${row("Masa temizliği (19 kart faraşta)", fmt(`${tm.clear?.toFixed(2) ?? "—"} s`, tm.clear != null && tm.clear < tg.cleanup), `&lt; ${tg.cleanup} s`)}
 ${row("Temizlik + boşaltma", fmt(`${tm.cleanup_total.toFixed(2)} s`, tm.cleanup_total < tg.cleanup), `&lt; ${tg.cleanup} s`)}
 </table>`;
 
+const opening = cyc.slice(0,16).reduce((a,b)=>a+b,0);
+const cycleReport = integrated ? `<h2>Kart süreleri</h2>
+<p>İlk 16 kart hazır başlangıçla <b>${opening.toFixed(2)} s</b>, ilk besleme dahil <b>${(opening+tm.prep).toFixed(2)} s</b>. Hedef 10,40 s.</p>
+<table class="tm"><tr><th>Kart</th><th>Süre</th><th>Hedef</th><th></th></tr>
+${cyc.map((v,i)=>row((i+1)+(i===0?" · hazır":i===14?" · dönüş":i===15?" · kapalı":i>15?" · talep":""),fmt(Math.round(v*1000)+" ms",v<.65),"&lt; 650 ms")).join("")}
+</table><p>İlk kart ve ek kartlar hazır hücreden ölçülür. 2–16 için ardışık bırakma aralıkları kullanılır. İvme varsayımları XY 100 m/s², Z 30 m/s² ve J4 22.000°/s². Kontrolcü ve yük altında doğrulanmadı.</p>` : "";
+
 const ui=readFileSync("src/viewer.css","utf8");
 const passed=S.checks.filter(c=>c.ok).length;
-const html = `<!doctype html>
+let html = `<!doctype html>
 <html lang="tr"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Krupiye robotu uç aparatı — tek vakum + çevirme parmakları + faraş (MuJoCo kaydı)</title>
@@ -92,7 +100,7 @@ ${ui}
 <div id="liveHouse"></div><div id="liveSeats"></div><div id="bank"><small>NET POZİSYON &nbsp;<b id="net"></b></small><div><span>BAKİYE<b id="wallet"></b></span><span>TOPLAM BAHİS<b id="stake"></b></span></div></div>
 </div></main>
 <aside id="results" hidden><button id="close" aria-label="Raporu kapat">×</button>
-<h2>Süreler ve hedefler</h2>${timing}
+<h2>Süreler ve hedefler</h2>${timing}${cycleReport}
 <h2>Faraş kesiti</h2>${profile}
 <h2>Fizik doğrulaması <span id="check-sum"></span></h2><div id="meta"></div><ul id="checks"></ul>
 <h2 style="margin-top:14px">Tasarım değerleri</h2>
@@ -121,6 +129,23 @@ ${ui}
 <script>${bundle}</script>
 </body></html>`;
 
+if(integrated){
+  html=html.replace(/<title>.*?<\/title>/,"<title>ASTRA 02 · Sürgülü Blackjack masası</title>")
+    .replace("Robotik krupiye · Epson GX10-C854S","Sürgülü masa · Epson GX10-C854S")
+    .replace("Fizik raporu","Deney raporu")
+    .replace("Fizik doğrulaması","Kontroller")
+    .replace('value="0.25" selected','value="0.25"').replace('value="1">1×','value="1" selected>1×')
+    .replace('Ped stroku','Uç mesafesi').replace('Besleme<b','Sürgü<b').replace('Çevirme<b','16. kart<b')
+    .replace('<div>Parmaklar<b id="i-clamp"></b></div>','')
+    .replace(/<tr><td>Vakum pedi[\s\S]*?(?=<tr><td>Faraş<)/,`<tr><td>Robot ucu</td><td>Tek Ø25 mm vantuz, teleskopik mil ve servo kapaklı faraş</td></tr>
+    <tr><td>Besleme</td><td>3 mm hücre ve 44 mm yarım besleme. Kartı 15. kartın hareketi çevirir.</td></tr>
+    <tr><td>Açma</td><td>8. kartın açık kenarı kaldırılır. Bindirme 30 mm.</td></tr>`)
+    .replace(/<tr><td>Sabit hazne[\s\S]*?<\/table>/,"</table>")
+    .replace(/<p class="note">.*?<\/p>/,"<p class=\"note\">Sürgü, açma ve önceki süpürme temas kayıtları aynı elde birleştirildi. Kol rotaları, kart tekilleştirme ve teleskopik uzama kinematiktir. Veriler gerçek robot ölçümü değildir.</p>")
+    .replace('MuJoCo ·','MuJoCo + IK ·');
+  mkdirSync("../out/exports",{recursive:true});
+  writeFileSync("../out/exports/ASTRA-Blackjack.html",html);
+}
 if(passive){
  const parts=readFileSync("../out/cad/parts.json","utf8");
  const page=html.replace("<script>window.SCENARIO=",()=>"<script>window.EOAT="+parts+";window.SCENARIO=")
@@ -130,7 +155,7 @@ if(passive){
    .replace("Parmakları açan kam yalnızca itebilen bir aktüatörle temsil edildi.","Kartın kenarı pabuçları açar. Yaylar kart çıkarken kapanır.")
    .replace("parmaklar bırakır","kızak çekilir");
  mkdirSync("../out/exports",{recursive:true});
- writeFileSync("../out/exports/ASTRA-Blackjack.html",page);
+ writeFileSync("../out/exports/ASTRA-F3-reference.html",page);
 } else {
 mkdirSync("dist", { recursive: true });
 writeFileSync("dist/gripper.html", html);

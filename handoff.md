@@ -1,8 +1,8 @@
 # ASTRA / Dealer Twin — Proje devir belgesi
 
-**Son çalışan tasarım** tek sabit yaylı hazne, tek vantuz, pasif F3 çene, Epson SCARA ve servo kapaklı süpürgeden oluşuyor. Oynatıcı bir MuJoCo kaydını gösteriyor. Fiziksel prototip üretilmedi.
+[25 Aralık 2026 durum raporu](engineering/status-2026-12-25.md) · İlk besleme dahil 16 kart 15,27 s. En uzun aralık 1.890 ms. 650 ms hedefi açık.
 
-**Son tasarım kararı** kartı toplama havuzundan alıp hizalayan, karıştıran, hazır hazneye aktaran ve masaya dağıtan tek bir cihaz geliştirmek. Bu yeni yön araştırma aşamasında. Mevcut F3 modelini karşılaştırma için koru. Yeni cihazın CAD'i, kontrol yazılımı ve fizik simülasyonu henüz yok.
+**Güncel sürüm · ASTRA 02** — Aynı 19 kartlık masa turunda sabit sürgü, tek vantuz ve süpürge kullanılıyor. Bilekte çevirme motoru, klips veya ileri sürme ekseni yok. 15 → 16 ve 8 → 16 kart temasları ayrı MuJoCo çözümünden, taşıma komutları kinematik rotalardan, toplama önceki kayıttan geliyor. [Yeni oynatıcı ve testler](engineering/slider.md). Aşağıdaki F3 deneyleri ve CAD eski referansı anlatıyor.
 
 ## İlk açılacak dosyalar
 
@@ -10,14 +10,14 @@ GitHub'dan klonla veya arşivi indir. HTML dosyalarını bilgisayarda WebGL2 des
 
 | İhtiyaç | Depo kökünden yol |
 |---|---|
-| Güncel F3 masa animasyonu | [ASTRA-Blackjack.html](out/exports/ASTRA-Blackjack.html) |
+| Güncel ASTRA 02 masa animasyonu | [ASTRA-Blackjack.html](out/exports/ASTRA-Blackjack.html) |
 | Yakın plan, ölçümler ve deneyler | [ASTRA.html](out/exports/ASTRA-EOAT/ASTRA.html) |
 | Mekanik teslim paketi | [ASTRA-EOAT.zip](out/exports/ASTRA-EOAT.zip) |
 | Montaj ve özel çene | [ASTRA.step](out/exports/ASTRA-EOAT/ASTRA.step) · [F3.step](out/exports/ASTRA-EOAT/F3.step) |
 | Malzeme listesi | [BOM.csv](out/exports/ASTRA-EOAT/BOM.csv) · [düzenlenebilir kaynak](engineering/bom.psv) |
 | F3 deneyleri | [Deneyler.csv](out/exports/ASTRA-EOAT/Deneyler.csv) · [Eksenler.csv](out/exports/ASTRA-EOAT/Eksenler.csv) · [Sonuclar.json](out/exports/ASTRA-EOAT/Sonuclar.json) |
 | F3 pozları ve 13 kontrol | [replay.json](out/cad/replay.json) · [parça geometrisi](out/cad/parts.json) |
-| Önceki kamlı düzen | [mühendislik](gripper3d/dist/gripper.html) · [oyuncu](gripper3d/dist/player.html) |
+| Sürgülü ana masa | [mühendislik](gripper3d/dist/gripper.html) · [oyuncu](gripper3d/dist/player.html) |
 | İlk istatistiksel model | [twin.html](out/twin.html) · [parametreler](params/baseline.json) |
 
 ## Başvuru ve zaman tanımı
@@ -95,7 +95,7 @@ F3 çevriminde 24 ms stabilizasyon + 232 ms çevirme kaldırıldı. Normal çevr
 
 Hiçbir aday satın alınmadı veya masada denenmedi. 16 kartı doğru yüzle, doğru sırada ve doğru konumda altı saniyede dağıtan hazır bir cihaz doğrulanamadı.
 
-## Son öneri ve devam planı
+## Önceki bütünleşik karıştırıcı önerisi (arşiv)
 
 Tek gövde içinde aşamalı akış. Toplama havuzu → hizalama → tekilleştirme ve çift kart kontrolü → yön ve bütünlük kontrolü → karıştırma → hazır deste → seçilebilir çevirme → servo yönlendirmeli dağıtım → kamera doğrulaması → SCARA ile havuza dönüş. Kullanıcı havuza kart bırakabilmeli. Mevcut sol şeffaf kutu ilk giriş adayı. Masa üstünde görüşü korumak için büyük modülleri masa altına yerleştirmek önerildi.
 

@@ -2,10 +2,10 @@
 // without asking WebGL to draw the entire 100 Hz recording.
 import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
-import { Group, Vector3 } from "three";
+import { Box3, Group, Vector3 } from "three";
 import { assembly, scara, GX } from "./src/hardware.js";
 
-const { frames, meta } = JSON.parse(readFileSync(new URL("./data/scenario.json", import.meta.url)));
+const { frames, meta } = JSON.parse(readFileSync(new URL(process.argv.includes("--reference")?"./data/scenario.json":"../out/cad/integrated.json", import.meta.url)));
 assert(frames.length > 0);
 const b = { world: new Group() };
 for (const key of meta.tracked) {
@@ -13,10 +13,12 @@ for (const key of meta.tracked) {
   b.world.add(b[key]);
 }
 const arm = scara(b.world);
-const update = assembly(b, meta.section);
+const update = assembly(b, meta.section, meta.slider);
 const obj = (name) => b.world.getObjectByName(name);
 const pt = (g, x = 0, y = 0, z = 0) => new Vector3(x, y, z).applyMatrix4(g.matrixWorld);
 const maxima = {};
+const scoopBox = new Box3();
+let minScoopZ = Infinity;
 const limits = [152, 152.5, GX.stroke * 1000, 360];
 const peaks = [0, 0, 0, 0];
 let wrist = 0,
@@ -36,6 +38,16 @@ for (const { b: poses, t } of frames) {
   arm.update(b.tool.position);
   update();
   b.world.updateMatrixWorld(true);
+  if (meta.slider && t <= meta.release.at(-1)) {
+    scoopBox.setFromObject(b.scoop).expandByObject(b.trapdoor);
+    minScoopZ = Math.min(minScoopZ, scoopBox.min.z);
+    assert(scoopBox.min.z > 0, `Scoop below felt at ${t}s`);
+    const [x,y,z] = meta.origin;
+    if (scoopBox.max.x >= x - .191 && scoopBox.min.x <= x + .121 &&
+        scoopBox.max.y >= y - .035 && scoopBox.min.y <= y + .035) {
+      assert(scoopBox.min.z > z + .095, `Check scoop vs wall at ${t}s`);
+    }
+  }
   aligned("elbow", pt(obj("upperArm"), GX.first, 0, 0.1045), pt(obj("forearm")), t);
   aligned("wrist", pt(obj("forearm"), GX.second), pt(obj("quill"), 0, 0, 0.516 - b.tool.position.z), t);
   const shoulder = obj("upperArm").rotation.z,
@@ -64,10 +76,12 @@ for (const { b: poses, t } of frames) {
     const pivot = [-0.082, y, -0.019];
     aligned("gate", pt(b.scoop, ...pivot), pt(b.trapdoor, ...pivot), t);
   }
-  aligned("servo", pt(b.feed), pt(b.rotor), t);
+  if(!meta.slider) aligned("servo", pt(b.feed), pt(b.rotor), t);
   for (const n of ["roller", "guide", "feeder"]) {
     for (const y of [-0.05, 0.05]) aligned(n, pt(obj(n + "Bearing"), 0, y), pt(b[n], 0, y), t);
   }
 }
 console.log(frames.length, "poses checked. Maximum axis offsets (mm)", maxima);
 console.log("GX10-C854S maximum reach (mm)", reach * 1000, "axis peaks (deg,deg,mm,deg)", peaks);
+
+if (meta.slider) console.log("Minimum scoop height during deal (mm)", minScoopZ * 1000);

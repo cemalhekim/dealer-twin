@@ -3,6 +3,9 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "bench": "node slider.mjs",
+    "prebuild": "node prepare.mjs",
+    "pretest": "node prepare.mjs",
     "test": "node check-assembly.mjs",
     "build": "esbuild src/main.js --bundle --format=iife --minify --outfile=dist/bundle.js && node build.mjs"
   },

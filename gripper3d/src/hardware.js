@@ -86,28 +86,37 @@ function badge(p, text, x, y, z, w, h, angle = 0) {
   );
   panel.rotation.x = angle;
 }
-export function assembly(b, section) {
+export function assembly(b, section, lean=false) {
   const tool = group(b.tool),
     pad = group(b.pad),
-    slide = group(b.feed),
-    jaw = group(b.rotor);
+    slide = lean ? null : group(b.feed),
+    jaw = lean ? null : group(b.rotor);
   const sc = group(b.scoop),
-    magazine = group(b.magazine),
+    magazine = lean ? null : group(b.magazine),
     deck = group(b.world);
+  if(lean){
+    box(tool,graphite,-32,0,0,140,80,5,3);
+    shaft(tool,alloy,0,0,12,29,17);
+    shaft(tool,chrome,0,0,-24,14,15);
+    shaft(tool,orange,0,0,-32,14,2);
+    shaft(pad,brass,0,0,9,7,5);
+  }
   // Load paths from the wrist to both drop brackets and the transverse slide.
   box(tool, graphite, -92, 0, 2, 24, 205, 10, 3);
   box(tool, alloy, -92, 0, 7, 18, 202, 2);
+  if (!lean) {
   box(tool, graphite, 0, 71, 2, 32, 71, 9, 3);
   box(tool, alloy, 0, 72, 7, 25, 64, 2);
   box(tool, graphite, 0, 100, -13, 23, 11, 30, 2);
   box(tool, alloy, 0, 99, -25, 26, 17, 5);
+  }
   for (const s of [-1, 1]) {
     box(tool, alloy, -99, 99 * s, -23, 18, 8, 46, 3);
     shaft(tool, graphite, -100, 99 * s, -45, 10, 10, "y");
     shaft(tool, chrome, -100, 104 * s, -45, 6, 2, "y");
     shaft(tool, rubber, -100, 105.2 * s, -45, 3, 0.6, "y", 6);
     for (const y of [44, 68, 95]) screw(tool, -92, y * s, 8, 2.6);
-    for (const y of [62, 97]) screw(tool, s * 8, y, 8);
+    if(!lean) for (const y of [62, 97]) screw(tool, s * 8, y, 8);
     for (const x of [-70, 33]) screw(tool, x, s * 29, 2.45, 3);
     box(tool, graphite, -29.5, 37 * s, 3, 132, 5, 4);
   }
@@ -117,7 +126,7 @@ export function assembly(b, section) {
   shaft(tool, alloy, 0, 0, 29, 16, 8);
   for (let i = 0; i < 8; i++)
     screw(tool, 26 * Math.cos((i * Math.PI) / 4), 26 * Math.sin((i * Math.PI) / 4), 20, 1.55);
-  badge(tool, "ASTRA   /   01", -56, 0, 2.1, 44, 10);
+  badge(tool, lean?"ASTRA   /   02":"ASTRA   /   01", -56, 0, lean?2.65:2.1, 44, 10);
   // The rod extends with the measured pad stroke. Its sleeve stays on the tool.
   shaft(tool, graphite, 0, 0, -10, 14, 18);
   shaft(tool, alloy, 0, 0, -19, 11, 3);
@@ -126,6 +135,9 @@ export function assembly(b, section) {
 
   const ram = shaft(b.tool, chrome, 0, 0, 0, 6, 1);
   ram.name = "padRam";
+  const tubes=lean?[10,8].map(r=>shaft(b.tool,alloy,0,0,0,r,1)):[];
+
+  if (!lean) {
   box(slide, alloy, 0, 16, 18, 19, 21, 18, 2);
   box(slide, graphite, 0, 16, 23, 24, 26, 7, 2);
   for (const side of [-1, 1]) {
@@ -148,6 +160,7 @@ export function assembly(b, section) {
   shaft(slide, alloy, 0, 5, 0, 10, 3, "y");
   box(slide, orange, 0, 27, 0, 22, 3, 17);
   box(slide, led, 0, 29, 0, 9, 1, 2);
+  }
   // Split trunnions leave the card path unobstructed.
   for (const s of [-1, 1]) {
     shaft(sc, chrome, 0, s * 71, 0, 4.5, 53, "y");
@@ -235,16 +248,18 @@ export function assembly(b, section) {
     springs.push(spring);
   }
   // A single, bolted-down clear magazine. Only the spring plate moves.
+  if (!lean) {
   box(magazine, graphite, 0, 0, 3, 83, 108, 6, 3);
   box(magazine, alloy, 0, 0, 6, 74, 99, 2, 1);
+  }
   for (const s of [-1, 1]) {
-    for (const sign of [-1, 1]) screw(magazine, sign * 38, s * 49, 6, 2);
+    if(!lean) for (const sign of [-1, 1]) screw(magazine, sign * 38, s * 49, 6, 2);
     box(deck, alloy, 450 + s * 62.5, 35, 80, 6, 161, 3);
     box(deck, alloy, 450, 35 + s * 77.5, 80, 122, 6, 3);
     for (const t of [-1, 1]) screw(deck, 450 + s * 62.5, 35 + t * 76, 81.7, 2);
   }
-  for (const g of [tool, pad, slide, jaw, sc, deck, magazine]) batch(g);
-  const magazineSpring = pipe(
+  for (const g of [tool, pad, slide, jaw, sc, deck, magazine]) if(g) batch(g);
+  const magazineSpring = !lean && pipe(
     magazine,
     chrome,
     1.65,
@@ -253,14 +268,18 @@ export function assembly(b, section) {
       return [21 * Math.cos(a), 21 * Math.sin(a), (i / 144) * 38];
     }),
   );
-  magazineSpring.position.z = 0.007;
+  if(!lean) magazineSpring.position.z = 0.007;
   const inv = new T.Quaternion(),
     invPosition = new T.Vector3();
   return () => {
-    magazineSpring.scale.z = (b.follower.position.z - 0.009) / 0.038;
+    if(!lean) magazineSpring.scale.z = (b.follower.position.z - 0.009) / 0.038;
     const depth = b.tool.position.distanceTo(b.pad.position);
     ram.position.z = -depth / 2;
     ram.scale.z = depth * 1000;
+    tubes.forEach((g,i)=>{
+      const h= (depth-.033)*(.34+.31*i);
+      g.position.z=-.032-h/2;g.scale.z=1000*h;
+    });
     for (const { mount, body } of carriers) {
       inv.copy(mount.parent.quaternion).invert();
       mount.position.copy(body.position).sub(mount.parent.position).applyQuaternion(inv);
