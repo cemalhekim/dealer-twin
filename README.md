@@ -1,5 +1,7 @@
 # dealer-twin
 
+[SCARA seçimi · 20 varyant ve hız karşılaştırması](engineering/scara.md)
+
 [ASTRA 03 · Merkezî besleme ve test raporu](engineering/central-feed.md) · [Kart süreleri](engineering/deal-sweep.csv)
 
 **[Güncel proje devri ve deney sonuçları](handoff.md)** · [ASTRA 03 · Merkezî besleme](out/exports/ASTRA-Blackjack.html) · [F3 referans paketi](out/exports/ASTRA-EOAT.zip)
