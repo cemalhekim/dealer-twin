@@ -1,10 +1,10 @@
 # dealer-twin
 
-[ASTRA 02 · Durum raporu · 25 Aralık 2026](engineering/status-2026-12-25.md) · [Kart süreleri](engineering/deal-sweep.csv)
+[ASTRA 03 · Merkezî besleme ve test raporu](engineering/central-feed.md) · [Kart süreleri](engineering/deal-sweep.csv)
 
-**[Güncel proje devri ve deney sonuçları](handoff.md)** · [ASTRA 02 · Sürgülü masa](out/exports/ASTRA-Blackjack.html) · [F3 referans paketi](out/exports/ASTRA-EOAT.zip)
+**[Güncel proje devri ve deney sonuçları](handoff.md)** · [ASTRA 03 · Merkezî besleme](out/exports/ASTRA-Blackjack.html) · [F3 referans paketi](out/exports/ASTRA-EOAT.zip)
 
-The default table replay now includes a fixed slider, a vacuum-only pick head and the hinged scoop. Run `cd gripper3d && npm ci && npm run build && npm test` with the project Python environment installed. This regenerates the combined timeline using the recorded cleanup in `out/cad/replay.json`. [Integration notes](engineering/slider.md) describe the contact trials and kinematic transfers. The timing tables below cover older designs. The F3 CAD package still describes the former gripper.
+The default table replay now includes an under-table roller cage and vacuum elevator, a vacuum-only pick head and the hinged scoop. Run `cd gripper3d && npm ci && npm run build && npm test` with the project Python environment installed. This regenerates the combined timeline using the recorded cleanup in `out/cad/replay.json`. [Integration notes](engineering/central-feed.md) describe the contact trials and kinematic transfers. The timing tables below cover older designs. The F3 CAD package still describes the former gripper.
 
 Digital twin of an automated 7-spot live Blackjack dealer, for the ARRISE LIVE Automated Dealer Challenge. The Monte Carlo model in `twin/` uses the following baseline. The [3D MuJoCo replay](#3d-gripper-design--physics-gripper3d-physics) below uses a separate single-cup design.
 

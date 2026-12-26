@@ -53,6 +53,100 @@ export function station(world, origin, integrated = false) {
     if (reverse) a.rotation.z = Math.PI;
     a.castShadow = false;
   }
+  if (integrated) {
+    // All coordinates relative to the centre of the lift at felt level, mm.
+    const slider = group(cell), cage = group(cell), rim = group(cell);
+    const rollers = [];
+    const panel = new T.MeshStandardMaterial({color:0x552032,roughness:.92});
+    const glass = new T.MeshStandardMaterial({color:0xa8dbea,transparent:true,opacity:.18,depthWrite:false});
+    box(cell, dark, -100, 0, -250, 316, 104, 8, 3);
+    box(cell, gun, -100, 0, -243, 306, 97, 6);
+    box(cell, gun, -100, -46, -135, 305, 6, 210);
+    for(const x of [-249,-150,-50,49]){
+      for(const y of [-40,40]){
+        box(cell,metal,x,y,-136,5,7,212);
+        cyl(cell,gun,x,y,-237,5,5);
+      }
+    }
+    // Constant-height magazine with a spring follower.
+    const stack=group(cell);
+    box(stack, ivory, -200,0,-144.4,88,63,124.8,2);
+    for(let i=0;i<60;i++)box(stack,metal,-200,31.55,-204+i*2,86,.12,.17,0);
+    box(cell,glass,-200,34,-145,92,3,134);
+    box(stack,metal,-200,0,-210,90,66,5);
+    const pts = Array.from({length:241},(_,j)=>new T.Vector3(-200+18*Math.cos(j*Math.PI/24),18*Math.sin(j*Math.PI/24),-238+j*26/240));
+    const spring=put(cell,new T.TubeGeometry(new T.CatmullRomCurve3(pts),240,1.3,8,false),metal,0,0,0);
+    // Opposed rollers inside a cage journalled about Y.
+    cage.position.set(-100,0,-81.85);
+    for(const s of [-1,1]){
+      box(cage,s>0?glass:gun,0,s*34,0,83,4,22,3);
+      box(cage,gold,0,s*36.2,0,71,.5,2,.2);
+      const shaft=cyl(cage,metal,0,s*39,0,6,9);
+      shaft.rotation.x=Math.PI/2;
+      const hub=cyl(cell,gun,-100,s*45,-81.85,11,7);
+      hub.rotation.x=Math.PI/2;
+      box(cell,s>0?glass:gun,-100,s*43,-57,22,5,54);
+    }
+    const drive=cyl(cell,dark,-100,-64,-81.85,16,34);
+    drive.rotation.x=Math.PI/2;
+    function roll(g,x,z,s){
+      const axle=group(g);
+      axle.position.set(x,0,z);
+      cyl(axle,metal,0,0,0,2.1,68).rotation.x=Math.PI/2;
+      for(const y of [-21,21]){
+        cyl(axle,rubber,0,y,0,5,15).rotation.x=Math.PI/2;
+        box(axle,gold,0,y,4.95,1.4,14,.1,0);
+      }
+      rollers.push([axle,s]);
+    }
+    for(const x of [-32,0,32]) for(const s of [-1,1]) roll(cage,x,s*5.15,s);
+    for(const x of [-227,-171]){
+      roll(cell,x,-76.7,1);
+      for(const s of [-1,1]) box(cell,gun,x,s*34,-53,7,4,47);
+    }
+    // Vacuum platen keeps the card attached during the upward deceleration.
+    box(slider,gun,0,0,-4,90,65,7,2);
+    box(slider,panel,0,0,-.55,89.8,64.8,1,1);
+    for(const x of [-28,-14,0,14,28])for(const y of [-18,0,18])
+      cyl(slider,dark,x,y,-.04,1.15,.06);
+    cyl(slider,metal,0,0,-64,7,114);
+    cyl(cell,gun,0,0,-174,16,128);
+    cyl(cell,gold,0,0,-112,17,5);
+    for(const x of [-32,32]){
+      cyl(cell,metal,x,0,-174,4,130);
+      cyl(slider,gun,x,0,-64,6,114);
+    }
+    for(const s of [-1,1]){
+      box(rim,gun,0,s*34,-1.7,96,3,3.4);
+      box(rim,gun,s*46.5,0,-1.7,3,66,3.4);
+      box(rim,gold,0,s*34,.05,87,.6,.1,0);
+      for(const x of [-46.5,46.5]) cyl(rim,metal,x,s*34,.02,.85,.1,6);
+    }
+    box(cell,dark,-100,41,-154,96,6,30,3);
+    label(cell,"ASTRA   /   03",-100,44.1,-154,83,11,true);
+    box(cell,mint,-100,44.2,-165,62,.6,1);
+    return { cell, slider, rim, update(t, mark, hole, cards) {
+      const job = mark.feed[hole];
+      const u = T.MathUtils.smoothstep(t*100,job.center,job.center+mark.turn_ticks);
+      const rise=mark.feed.reduce((sum,v)=>sum+.3*T.MathUtils.smoothstep(t*100,v.start+10,v.start+14),0);
+      stack.scale.z=1-rise/124.8;
+      stack.position.z=-82*(1-stack.scale.z);
+      spring.scale.z=1+rise/26;
+      spring.position.z=238*(spring.scale.z-1);
+      const reset = T.MathUtils.smoothstep(t*100,job.lift+1,job.lift+21);
+      cage.rotation.y=Math.PI*(u-reset);
+      let travel=0;
+      mark.feed.forEach((v,i)=>{
+        if(t*100>=v.lift) travel+=200;
+        else if(t*100>v.start) travel+=200+(cards['c'+String(i+1).padStart(2,'0')].position.x-origin[0])*1000;
+      });
+      for(const [g,s] of rollers){
+        // The inverted nip needs the opposite spin to deliver towards +X.
+        const exit = g.parent===cage ? T.MathUtils.clamp(travel-(hole*200+100),0,100) : 0;
+        g.rotation.y=-s*(travel-2*exit)/5;
+      }
+    }};
+  }
   box(cell, dark, -35, 0, -156, 324, 103, 12, 3);
   box(cell, metal, -35, 0, -147, 315, 95, 6, 1);
   for (const x of [-183, 112])
@@ -106,14 +200,5 @@ export function station(world, origin, integrated = false) {
     box(slider, dark, 0, y * 38, 1, 12, 9, 12, 1);
   }
 
-  if (integrated) {
-    // Saddle clamps connect the cartridge to the dealer-side apron.
-    for (const x of [-154, 65]) {
-      box(cell, gun, x, 59, -91, 24, 55, 12, 2);
-      box(cell, metal, x, 81, -69, 24, 10, 54, 1);
-      box(cell, gun, x, 90, -40, 24, 28, 5, 1);
-      cyl(cell, gold, x, 92, -36, 4, 4, 6);
-    }
-  }
   return { cell, shield, rear, slider, put, cyl, metal, rubber, gold, gun, mint, dark };
 }

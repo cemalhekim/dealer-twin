@@ -67,7 +67,8 @@ const CARD_LABEL = ROUND.labels;
 const HOLE = 15;
 const printedCards = [];
 
-world.add(buildTable(META));
+const table = buildTable(META);
+world.add(table);
 const lane=META.slider && station(world,META.origin,true);
 
 // ------------------------------------------------------------------ physics geoms -> meshes
@@ -315,7 +316,7 @@ function presentCards(t) {
   for (const { mesh, faceMat, i } of printedCards) {
     if(lane){
       mesh.visible = t >= ROUND.stage[i] && !(live && i === HOLE && t < ROUND.picks[i]);
-      const overCell = bodies[META.cards[i]].position.y < META.origin[1] + 0.035;
+      const overCell = t < ROUND.picks[i];
       mesh.material[0] = live && (overCell || (i === HOLE && t < ROUND.turn)) ? backMat : faceMat;
       continue;
     }
@@ -362,7 +363,7 @@ function label(parent, text, pos, cls = "", key = "") {
   return o;
 }
 label(bodies.pad, "Vantuz Ø25 mm", [0, -0.05, 0.0], "", "pad");
-label(bodies.tool, lane?"Teleskopik vakum":"Voice-coil Z", [0.03, -0.04, 0.03], "", "coil");
+label(bodies.tool, lane?"Vakum · 30 mm":"Voice-coil Z", [0.03, -0.04, 0.03], "", "coil");
 if(!lane){
 label(bodies.feed, "Lineer besleme 12 mm", [0, 0.03, 0.03], "", "feed");
 label(bodies.rotor, "Çevirme servosu 180°", [0, 0.02, 0.012], "", "servo_f");
@@ -376,7 +377,7 @@ label(bodies.scoop, "Alt besleme silindiri", [-0.054, 0.06, -0.02], "", "feeder"
 label(bodies.presser, "Baskı plakası", [0, -0.06, 0.01], "", "presser");
 label(bodies.trapdoor, "Servo alt kapak", [-0.04, 0, -0.02], "accent", "gate");
 label(bodies.scoop, "Oturak + arka duvar", [-0.02, 0.06, -0.01], "", "seat");
-if(lane)label(bodies.slider,"Sürgü", [0,0,.013],"accent","shoe");
+if(lane)label(bodies.slider,"Asansör", [0,0,.013],"accent","shoe");
 else label(bodies.magazine, "Sabit hazne · 416 kart", [0, -0.065, 0.105], "", "shoe");
 label(world, "Atık kutusu", [...META.bin.pos, 0.1], "", "bin");
 label(bodies.c16, "Kapalı kart", [0, -0.05, 0.005], "card", "hole");
@@ -430,7 +431,11 @@ function applyTime(t) {
   const tool = bodies.tool.position;
   if(lane){
     lane.slider.position.copy(bodies.slider.position).sub(lane.cell.position).multiplyScalar(1000);
-    lane.rear.visible=live || (!autoCam && camera.position.z < -META.origin[1]);
+    lane.update(t, ROUND, HOLE, bodies);
+    const cutaway = !live && (sectionMode || (autoCam && camMode==="steps" &&
+      t>=ROUND.half_start-.001 && t<ROUND.half_start+1.12));
+    table.userData.section(cutaway);
+    lane.rim.visible = !cutaway;
   }
   presentCards(t);
   updateArm(tool);
@@ -456,6 +461,7 @@ const steps = CAPS.map((c, i) => {
   const li = document.createElement("li");
   li.innerHTML = `<b>${c.title.split(" · ").pop()}</b>`;
   li.onclick = () => {
+    sectionMode = false;
     camMode = "steps";
     seek(c.t0 + 0.01);
     playing = true;
@@ -518,6 +524,7 @@ let speed = Number(params.get("speed") || (lane?1:0.25)); // real time is too fa
 let slowMotion = false;
 let live = false,
   restoreArm = true;
+let sectionMode = false;
 let autoCam = params.get("cam") !== "free";
 let showLabels = params.get("labels") === "1";
 
@@ -527,7 +534,7 @@ function syncButtons() {
   $("auto").classList.toggle("on", autoCam && camMode === "steps");
   document
     .querySelectorAll("[data-view]")
-    .forEach((b) => b.classList.toggle("on", autoCam && camMode === "tool" && b.dataset.view === "arac"));
+    .forEach((b) => b.classList.toggle("on", (sectionMode && b.dataset.view === "kesit") || (autoCam && camMode === "tool" && b.dataset.view === "arac")));
   $("lab").classList.toggle("on", showLabels);
   labelRenderer.domElement.classList.toggle("hide", !showLabels);
 }
@@ -547,6 +554,7 @@ scrub.oninput = () => {
   syncButtons();
 };
 $("auto").onclick = () => {
+  sectionMode = false;
   autoCam = camMode === "tool" || !autoCam;
   camMode = "steps";
   snapCam = true;
@@ -562,6 +570,7 @@ $("armt").onclick = (e) => {
 };
 document.querySelectorAll("[data-view]").forEach((b) => {
   b.onclick = () => {
+    sectionMode = b.dataset.view === "kesit";
     if (b.dataset.view === "oyuncu") return broadcast(true);
     autoCam = false;
     syncButtons();
@@ -603,6 +612,7 @@ addEventListener("keydown", (e) => {
 // ------------------------------------------------------------------ camera
 // views in physics coordinates: [camera position, look-at]
 const VIEWS = {
+  kesit: [[-.21,.63,.115],[-.10,.15,-.085]],
   genel: [
     [1.14, 1.88, 1.3],
     [0, 0.32, 0.17],
@@ -645,8 +655,8 @@ const SHOTS = [
   { at: [...META.shoe.pos, 0.127], off: [-0.19, 0.44, 0.18] },
 ];
 if(lane){
-  SHOTS[3]={at:[.08,.42,.048],off:[.06,.5,.32]};
-  SHOTS[11]={at:[-.32,-.12,.15],off:[-.23,.88,.51]};
+  SHOTS[3]={at:[.08,.42,.048],off:[.32,-.38,.22]};
+  SHOTS[11]={at:[0,.15,.10],off:[-.23,.88,.51]};
 }
 let camMode = "steps";
 const LIP = META.section.floor[0].map((v) => v / 1000); // lip in the scoop frame (x, z)
@@ -737,6 +747,7 @@ function broadcast(active) {
   } else {
     arm.visible = restoreArm;
     autoCam = true;
+    sectionMode = false;
     camMode = "steps";
     snapCam = true;
   }
@@ -795,10 +806,10 @@ function updateCamera(k, dt) {
     }
     const wide = k === 0 && camMode === "steps";
     if(lane && camMode==="steps" && (k===0 || k===1)){
-      const detail=(t<ROUND.picks[0]+.12)||(t>=ROUND.half_start-.38 && t<ROUND.half_start+1.48);
+      const detail=t>=ROUND.half_start-.001 && t<ROUND.half_start+1.12;
       if(detail){
-        camGoal.look.copy(P(META.origin[0]+.014,META.origin[1],META.origin[2]+.057));
-        camGoal.pos.copy(camGoal.look).add(P(.098,-.48,.19));
+        camGoal.look.copy(P(-.1,.15,-.085));
+        camGoal.pos.copy(camGoal.look).add(P(-.125,.48,.21));
       }else{
         camGoal.look.copy(P(0,.17,.13));
         camGoal.pos.copy(P(.20,1.63,1.60));

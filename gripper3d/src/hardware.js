@@ -126,7 +126,7 @@ export function assembly(b, section, lean=false) {
   shaft(tool, alloy, 0, 0, 29, 16, 8);
   for (let i = 0; i < 8; i++)
     screw(tool, 26 * Math.cos((i * Math.PI) / 4), 26 * Math.sin((i * Math.PI) / 4), 20, 1.55);
-  badge(tool, lean?"ASTRA   /   02":"ASTRA   /   01", -56, 0, lean?2.65:2.1, 44, 10);
+  badge(tool, lean?"ASTRA   /   03":"ASTRA   /   01", -56, 0, lean?2.65:2.1, 44, 10);
   // The rod extends with the measured pad stroke. Its sleeve stays on the tool.
   shaft(tool, graphite, 0, 0, -10, 14, 18);
   shaft(tool, alloy, 0, 0, -19, 11, 3);

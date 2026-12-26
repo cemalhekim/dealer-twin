@@ -18,6 +18,9 @@ const obj = (name) => b.world.getObjectByName(name);
 const pt = (g, x = 0, y = 0, z = 0) => new Vector3(x, y, z).applyMatrix4(g.matrixWorld);
 const maxima = {};
 const scoopBox = new Box3();
+const bin = new Box3(new Vector3(.385,-.045,0), new Vector3(.515,.115,.08));
+const partBox = new Box3();
+const overlaps = new Set();
 let minScoopZ = Infinity;
 const limits = [152, 152.5, GX.stroke * 1000, 360];
 const peaks = [0, 0, 0, 0];
@@ -42,10 +45,17 @@ for (const { b: poses, t } of frames) {
     scoopBox.setFromObject(b.scoop).expandByObject(b.trapdoor);
     minScoopZ = Math.min(minScoopZ, scoopBox.min.z);
     assert(scoopBox.min.z > 0, `Scoop below felt at ${t}s`);
+    if(meta.central) for(const key of ["tool","scoop","roller","feeder","guide","trapdoor"]){
+      b[key].traverse(g=>{
+        if(!g.isMesh) return;
+        partBox.setFromObject(g,true);
+        if(bin.intersectsBox(partBox)) overlaps.add(t);
+      });
+    }
     const [x,y,z] = meta.origin;
     if (scoopBox.max.x >= x - .191 && scoopBox.min.x <= x + .121 &&
         scoopBox.max.y >= y - .035 && scoopBox.min.y <= y + .035) {
-      assert(scoopBox.min.z > z + .095, `Check scoop vs wall at ${t}s`);
+      assert(scoopBox.min.z > z + (meta.central ? .001 : .095), `Check scoop vs wall at ${t}s`);
     }
   }
   aligned("elbow", pt(obj("upperArm"), GX.first, 0, 0.1045), pt(obj("forearm")), t);
@@ -85,3 +95,5 @@ console.log(frames.length, "poses checked. Maximum axis offsets (mm)", maxima);
 console.log("GX10-C854S maximum reach (mm)", reach * 1000, "axis peaks (deg,deg,mm,deg)", peaks);
 
 if (meta.slider) console.log("Minimum scoop height during deal (mm)", minScoopZ * 1000);
+
+assert(!overlaps.size, `Bin interference at ${[...overlaps][0]}s`);

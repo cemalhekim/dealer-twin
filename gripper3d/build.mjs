@@ -51,10 +51,10 @@ ${row("Temizlik + boşaltma", fmt(`${tm.cleanup_total.toFixed(2)} s`, tm.cleanup
 
 const opening = cyc.slice(0,16).reduce((a,b)=>a+b,0);
 const cycleReport = integrated ? `<h2>Kart süreleri</h2>
-<p>İlk 16 kart hazır başlangıçla <b>${opening.toFixed(2)} s</b>, ilk besleme dahil <b>${(opening+tm.prep).toFixed(2)} s</b>. Hedef 10,40 s.</p>
+<p>İlk 16 kart hazır başlangıçla <b>${(opening-tm.prep).toFixed(2)} s</b>, ilk besleme dahil <b>${opening.toFixed(2)} s</b>. Hedef 10,40 s.</p>
 <table class="tm"><tr><th>Kart</th><th>Süre</th><th>Hedef</th><th></th></tr>
-${cyc.map((v,i)=>row((i+1)+(i===0?" · hazır":i===14?" · dönüş":i===15?" · kapalı":i>15?" · talep":""),fmt(Math.round(v*1000)+" ms",v<.65),"&lt; 650 ms")).join("")}
-</table><p>İlk kart ve ek kartlar hazır hücreden ölçülür. 2–16 için ardışık bırakma aralıkları kullanılır. İvme varsayımları XY 100 m/s², Z 30 m/s² ve J4 22.000°/s². Kontrolcü ve yük altında doğrulanmadı.</p>` : "";
+${cyc.map((v,i)=>row((i+1)+(i===0?" · ilk besleme":i===14?" · paralel":i===15?" · kapalı":i>15?" · talep":""),fmt(Math.round(v*1000)+" ms",v<.65),"&lt; 650 ms")).join("")}
+</table><p>İlk kart ve ek kartlara 250 ms besleme dahil. Vakum 20 ms, bırakma 10 ms. İlave 20 ms gecikme ilk kartı 650 ms sınırına taşır. 2–16 için ardışık bırakma aralıkları kullanılır. İvme varsayımları XY 100 m/s², Z 30 m/s² ve J4 22.000°/s². Kontrolcü ve yük altında doğrulanmadı.</p>` : "";
 
 const ui=readFileSync("src/viewer.css","utf8");
 const passed=S.checks.filter(c=>c.ok).length;
@@ -90,7 +90,7 @@ ${ui}
 <div id="cap"><div id="cap-title"></div><div id="cap-text"></div></div>
 <div class="legend">Boşluk · Oynat / durdur<br>← → · Bir saniye ileri / geri<br>Fare · Döndür / yakınlaştır</div></aside>
 <main><div id="view"></div>
-<div id="views"><button id="auto">Otomatik</button><button data-view="genel">Genel</button><button data-view="ust">Üstten</button><button data-view="oyuncu">Oyuncu</button><button data-view="arac">Takip</button></div>
+<div id="views"><button id="auto">Otomatik</button><button data-view="genel">Genel</button><button data-view="ust">Üstten</button>${integrated?'<button data-view="kesit">Kesit</button>':""}<button data-view="oyuncu">Oyuncu</button><button data-view="arac">Takip</button></div>
 <div id="layers"><button id="lab">Etiketler</button><button id="armt" class="on">Robot kolu</button></div>
 <div id="round"><div id="house"></div><div id="players"></div></div>
 <div id="inst"><div>Vakum<b id="i-vac"></b></div><div>Ped stroku<b id="i-pad"></b></div><div>Besleme<b id="i-feed"></b></div><div>Çevirme<b id="i-flip"></b></div><div>Parmaklar<b id="i-clamp"></b></div><div><span id="scoop-mode">Faraş açısı</span><b id="i-scoop"></b></div><div>Giriş silindiri<b id="i-roll"></b></div></div>
@@ -130,18 +130,18 @@ ${ui}
 </body></html>`;
 
 if(integrated){
-  html=html.replace(/<title>.*?<\/title>/,"<title>ASTRA 02 · Sürgülü Blackjack masası</title>")
-    .replace("Robotik krupiye · Epson GX10-C854S","Sürgülü masa · Epson GX10-C854S")
+  html=html.replace(/<title>.*?<\/title>/,"<title>ASTRA 03 · Merkezî besleme</title>")
+    .replace("Robotik krupiye · Epson GX10-C854S","Merkezî besleme · Epson GX10-C854S")
     .replace("Fizik raporu","Deney raporu")
     .replace("Fizik doğrulaması","Kontroller")
     .replace('value="0.25" selected','value="0.25"').replace('value="1">1×','value="1" selected>1×')
-    .replace('Ped stroku','Uç mesafesi').replace('Besleme<b','Sürgü<b').replace('Çevirme<b','16. kart<b')
+    .replace('Ped stroku','Uç mesafesi').replace('Besleme<b','Asansör<b').replace('Çevirme<b','16. kart<b')
     .replace('<div>Parmaklar<b id="i-clamp"></b></div>','')
     .replace(/<tr><td>Vakum pedi[\s\S]*?(?=<tr><td>Faraş<)/,`<tr><td>Robot ucu</td><td>Tek Ø25 mm vantuz, teleskopik mil ve servo kapaklı faraş</td></tr>
-    <tr><td>Besleme</td><td>3 mm hücre ve 44 mm yarım besleme. Kartı 15. kartın hareketi çevirir.</td></tr>
+    <tr><td>Besleme</td><td>Masa altında çift konum, bağımsız 180° kaset ve 82 mm asansör.</td></tr>
     <tr><td>Açma</td><td>8. kartın açık kenarı kaldırılır. Bindirme 30 mm.</td></tr>`)
     .replace(/<tr><td>Sabit hazne[\s\S]*?<\/table>/,"</table>")
-    .replace(/<p class="note">.*?<\/p>/,"<p class=\"note\">Sürgü, açma ve önceki süpürme temas kayıtları aynı elde birleştirildi. Kol rotaları, kart tekilleştirme ve teleskopik uzama kinematiktir. Veriler gerçek robot ölçümü değildir.</p>")
+    .replace(/<p class="note">.*?<\/p>/,"<p class=\"note\">Hazırlama ve taşıma komutları masada açma ve önceki süpürme kayıtlarıyla birleştirildi. Kol rotaları, kart tekilleştirme ve teleskopik uzama kinematiktir. Veriler gerçek robot ölçümü değildir.</p>")
     .replace('MuJoCo ·','MuJoCo + IK ·');
   mkdirSync("../out/exports",{recursive:true});
   writeFileSync("../out/exports/ASTRA-Blackjack.html",html);

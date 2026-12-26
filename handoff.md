@@ -1,8 +1,8 @@
 # ASTRA / Dealer Twin — Proje devir belgesi
 
-[25 Aralık 2026 durum raporu](engineering/status-2026-12-25.md) · İlk besleme dahil 16 kart 15,27 s. En uzun aralık 1.890 ms. 650 ms hedefi açık.
+[Güncel test raporu](engineering/central-feed.md) · [Kart bazlı deneyler](engineering/deal-sweep.csv)
 
-**Güncel sürüm · ASTRA 02** — Aynı 19 kartlık masa turunda sabit sürgü, tek vantuz ve süpürge kullanılıyor. Bilekte çevirme motoru, klips veya ileri sürme ekseni yok. 15 → 16 ve 8 → 16 kart temasları ayrı MuJoCo çözümünden, taşıma komutları kinematik rotalardan, toplama önceki kayıttan geliyor. [Yeni oynatıcı ve testler](engineering/slider.md). Aşağıdaki F3 deneyleri ve CAD eski referansı anlatıyor.
+**ASTRA 03** · Tek hazne, masa altı döner kaset, merkezî asansör ve 30 mm vantuz hareketi. Mevcut Epson ve süpürge korundu. 19 kartlık kayıt 610–630 ms aralığında. İlk besleme dahil açılış 9,78 s. Bu süreler nominal kinematik modelde elde edildi. Donanımda doğrulanmadı. Önceki [ASTRA 02](engineering/slider.md) ile F3 ve CAD belgeleri tarihsel referanstır.
 
 ## İlk açılacak dosyalar
 
@@ -10,7 +10,7 @@ GitHub'dan klonla veya arşivi indir. HTML dosyalarını bilgisayarda WebGL2 des
 
 | İhtiyaç | Depo kökünden yol |
 |---|---|
-| Güncel ASTRA 02 masa animasyonu | [ASTRA-Blackjack.html](out/exports/ASTRA-Blackjack.html) |
+| Güncel ASTRA 03 masa animasyonu | [ASTRA-Blackjack.html](out/exports/ASTRA-Blackjack.html) |
 | Yakın plan, ölçümler ve deneyler | [ASTRA.html](out/exports/ASTRA-EOAT/ASTRA.html) |
 | Mekanik teslim paketi | [ASTRA-EOAT.zip](out/exports/ASTRA-EOAT.zip) |
 | Montaj ve özel çene | [ASTRA.step](out/exports/ASTRA-EOAT/ASTRA.step) · [F3.step](out/exports/ASTRA-EOAT/F3.step) |

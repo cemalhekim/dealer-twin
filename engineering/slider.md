@@ -1,6 +1,8 @@
-# ASTRA 02 · Ana masa
+# ASTRA 02 · Önceki sürgü tasarımı
 
-[19 kartlık tur](../out/exports/ASTRA-Blackjack.html) aynı mühendislik ve oyuncu arayüzünde açılır. 15 → 16 için ikinci, masada açma için dördüncü bölümü seç. Ana sayfa, gripper ve player çıktılarının üçü de aynı kayıttan üretilir.
+Güncel [ASTRA 03 raporu](central-feed.md) ve [oynatıcı](../out/exports/ASTRA-Blackjack.html) artık merkezî beslemeyi kullanıyor. Aşağıdaki süreler önceki modeli anlatır.
+
+[Eski 19 kartlık tur](https://github.com/cemalhekim/dealer-twin/blob/431dbf9/out/exports/ASTRA-Blackjack.html) aynı mühendislik ve oyuncu arayüzünde açılır. 15 → 16 için ikinci, masada açma için dördüncü bölümü seç. Ana sayfa, gripper ve player çıktılarının üçü de aynı kayıttan üretilir.
 
 ```sh
 .venv/bin/python -m unittest discover -s tests
@@ -11,24 +13,39 @@
 - Sabit istasyon arka kenara kelepçelenir. Vantuz erişimi için teleskopik mil varsayıldı. Gerçek parça, rijitlik ve çarpışmalar doğrulanmadı. 16. kart kapalı olarak 8'in üstüne 30 mm bindirilir. Keçe deneyinde 8'in açık bölümünden 95 mm kaldırma ve 45 mm yatay hareketle kart açılır. Bu tek koşunun sonucu, farklı kartlar ve sürtünmelerde tekrarlanabilirlik kanıtı değildir.
 - Kart aktarımı ve boş dönüş `physics/joint_path.py` içinde tek eklem rotası izler. J1, J2 ve J4 aynı fazda ilerler. Z ve vantuz hareketleri yatay taşımayla örtüşür. Vantuz kalkarken 30 ms sonra sürgü dönebilir. Beslemenin son 80 ms'si vantuz yaklaşmasıyla örtüşür. Bırakma sinyalini izleyen örnekte boş dönüş başlar. 15. kart için 16. kartın beslemesi önceki taşıma ile örtüşür.
 - Hazırlama ve taşıma ilk dağıtımda örtüşür. İki tur, hit, double, açma, krupiye çekişi ve temizlik oynatılır. Programlanan en uzun aralık 1,89 s. 650 ms hedefi sağlanmadı. 4,98 s temizlik eski ölçümdür. Yeni tasarımla kesintisiz bir fizik koşusu gerçekleştirilmedi.
-- 3.119 karede kol, mil, vantuz ve süpürge bağlantı kontrolleri geçti. Temizlik sonrasında bilek bir tur geri sarılır. Çıktılar tek dosyadır. Eski F3 modeli için `node build.mjs --passive` ayrı bir referans üretir.
+- 3.070 karede kol, mil, vantuz ve süpürge bağlantı kontrolleri geçti. Temizlik sonrasında bilek bir tur geri sarılır. Çıktılar tek dosyadır. Eski F3 modeli için `node build.mjs --passive` ayrı bir referans üretir.
 
 ## GX10-C854S hareket süreleri
 
 [Üretici verileri](https://www.epson.eu/en_EU/products/robots/scara-robots/epson-gx10-c854s%2Crc800-b%2Cno-cable%2Crc%2B/p/61372) ve [GX Rev.11](https://files.support.epson.com/far/docs/e_gx_robot_r11.pdf) s.476, 479 ve *3 dipnotu kullanıldı. PTP hızları birleşik XY 11 m/s, J3 2,35 m/s, J4 2400°/s. CP hareketinde yatay sınır 2 m/s. CP AccelS değeri PTP'ye uygulanmadı. PTP Accel 1–120 aralığında bir kontrolcü ayarıdır. Yük, mil yüksekliği ve atalet düzeltmeleri bulunur.
 
-Her eklem rotasında sekiz farklı hızlanma payı için 1001 noktada hız ve ivme hesaplandı. Merkezcil ivme hesaba katıldı. 10 ms çözünürlükte kısa uygun profil seçildi. Alt süre 230 ms, son 140 ms'de kart alçalıyor. Dağıtımın son boş dönüşüne kadar 100 Hz örneklerde XY 7,96 m/s, J3 0,95 m/s, J4 1793,5°/s tepe hızları ölçüldü. J1 ve J2 ayrı tepe talepleri 696 ve 456°/s. Ayrı motor sınırları bilinmiyor. Teleskopik mil, kart tutuşu, tekilleştirme, tork, yük ataleti, gerçek kontrolcü yol üretimi ve oturma süresi doğrulanmadı. Bu çalışma donanım minimumunu belirlemez.
+Her eklem rotasında sekiz kosinüs profili ve on altı S eğrisi için 1001 noktada hız ve ivme hesaplandı. Merkezcil ivme hesaba katıldı. 10 ms çözünürlükte kısa uygun profil seçildi. Alt süre 230 ms, son 140 ms'de kart alçalıyor. Dağıtımın son boş dönüşüne kadar 100 Hz örneklerde XY 7,40 m/s, J3 1,08 m/s, J4 2032°/s tepe hızları ölçüldü. J1 ve J2 ayrı tepe talepleri 617 ve 454°/s. Ayrı motor sınırları bilinmiyor. Teleskopik mil, kart tutuşu, tekilleştirme, tork, yük ataleti, gerçek kontrolcü yol üretimi ve oturma süresi doğrulanmadı. Bu çalışma donanım minimumunu belirlemez.
 
 `.venv/bin/python -m physics.deal_sweep` ile [kart sürelerini](deal-sweep.csv) üret. Varsayılan ivmeler XY 100 m/s², J3 30 m/s², J4 22000°/s² olarak seçildi. Çarpan sadece aktarım profiline uygulanır. MuJoCo temas kayıtları ve sürgü programı sabittir.
 
 | İvme çarpanı | Hazır ilk kartla 16 kart | Başlangıç beslemesi dahil |
 |---|---:|---:|
-| 0,5 | 18,31 s | 18,89 s |
-| 1 | 14,69 s | 15,27 s |
-| 1,5 | 13,44 s | 14,02 s |
+| 0,5 | 17,64 s | 18,22 s |
+| 1 | 14,33 s | 14,91 s |
+| 1,5 | 13,36 s | 13,94 s |
 | İvme kısıtı kaldırılmış | 12,84 s | 13,42 s |
 
 İlk kartta 580 ms ön hazırlık, ek kartlarda talep öncesinde hazırlık var. Kart 2–16 için ardışık bırakmalar ölçülür. İvme kısıtı kalksa bile tekrarlayan beslemede iki alış arası en az 30 + 660 + 140 − 80 = 750 ms. Bu süre aynı mesafeye dağıtılan kartlar için bırakma aralığına da yansır. Ardı ardına farklı mesafelerde bırakma aralığı değişebilir. 650 ms için sürgü zamanlaması ve özel yarım besleme ayrıca kısalmalı.
+
+## 649 ms kaydıyla karşılaştırma
+
+Aynı 2–14. kartlarda ardışık vakum bırakmalarını karşılaştırdık. Eski kamlı kayıtta (`gripper3d/data/scenario.json`) her aralık 649 ms. Flip taşımayla örtüşüyordu. 4,40–4,41 s arasında bilek Z konumu 155,81 mm'den 228,97 mm'ye yükseliyor. 73,16 mm / 10 ms = 7,316 m/s. Bu değer üreticinin yayımladığı 2,35 m/s değerini aşıyor. Eski kayıtta yatay tepe 11,64 m/s.
+
+| Ortalama bileşen, ms | Kamlı | İlk sürgü profili | S eğrisi seçeneği eklenince |
+|---|---:|---:|---:|
+| Dönüş | 155 | 298 | 282 |
+| Hazırlık için ek bekleme | 0 | 0 | 6 |
+| Alış ve kaldırma | 212 | 260 | 260 |
+| Taşıma | 260 | 305 | 292 |
+| Bırakma ve diğer | 22 | 10 | 10 |
+| Toplam, yuvarlamadan önceki değerlerden | 649 | 873 | 849 |
+
+Önceki profili `compose(optimize=False)` ile yeniden üretmek mümkün. Sürgü süresi taşıma ve dönüşle örtüşüyor. Önceki profilde normal kartlarda ek bekleme yoktu. Yeni profilde ortalama 6 ms. Hedefe ulaşmak için gidiş ve dönüş toplamı, 260 ms alış ve 10 ms bırakma sabitken ortalama 380 ms'nin altına inmeli. Besleme aralığının da ayrıca kısalması gerekiyor. Kontrolcüde izin verilen ivme değişim hızı bilinmiyor.
 
 ## İzole yarım besleme deneyi
 

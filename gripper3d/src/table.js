@@ -129,6 +129,13 @@ function buildTable(META) {
   shape.absarc(0, -0.12, R, Math.PI, 0, true);
   shape.lineTo(R, -0.12);
   shape.lineTo(-R, -0.12);
+  const opening = (x0,y0,x1,y1) => {
+    const path = new THREE.Path();
+    path.moveTo(x0,y0); path.lineTo(x1,y0); path.lineTo(x1,y1);
+    path.lineTo(x0,y1); path.closePath();
+    return path;
+  };
+  if(META.central)shape.holes.push(opening(-.046,.116,.046,.184));
   const felt = new THREE.Mesh(
     new THREE.ExtrudeGeometry(shape, { depth: 0.03, bevelEnabled: false, curveSegments: 96 }),
     new THREE.MeshStandardMaterial({ map: feltTex, roughness: 0.97, bumpMap: feltTex, bumpScale: 0.00012 }),
@@ -136,6 +143,15 @@ function buildTable(META) {
   felt.position.z = -0.03;
   felt.receiveShadow = true;
   g.add(felt);
+  if(META.central){
+    const solid = felt.geometry;
+    shape.holes = [opening(-.272,.056,.076,.50)];
+    const section = new THREE.ExtrudeGeometry(shape, {depth:.03,bevelEnabled:false,curveSegments:96});
+    g.userData.section = active => {
+      felt.geometry = active ? section : solid;
+      ink.visible = !active;
+    };
+  }
   // padded rail
   const rail = new THREE.Mesh(
     new THREE.TorusGeometry(R + 0.03, 0.04, 20, 120, Math.PI),
@@ -237,7 +253,7 @@ function buildTable(META) {
   });
   for (const [x, y, w, h] of [
     [0, -0.145, 0.29, 0.25],
-    [...META.shoe.pos, 0.158, 0.175],
+    ...(META.central ? [] : [[...META.shoe.pos, 0.158, 0.175]]),
     ...(META.slider ? [] : [[0.45, 0.035, 0.23, 0.25]]),
   ]) {
     const shadow = new THREE.Mesh(
