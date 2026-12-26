@@ -314,10 +314,12 @@ DATA.geoms
 
 function presentCards(t) {
   for (const { mesh, faceMat, i } of printedCards) {
-    if(lane){
-      mesh.visible = t >= ROUND.stage[i] && !(live && i === HOLE && t < ROUND.picks[i]);
-      const overCell = t < ROUND.picks[i];
-      mesh.material[0] = live && (overCell || (i === HOLE && t < ROUND.turn)) ? backMat : faceMat;
+    if (lane) {
+      // The cage turns only the hole card. Pickup never changes the print.
+      const hidden = live && i === HOLE;
+      const visibleFrom = hidden ? ROUND.feed[i].lift / fps : ROUND.stage[i];
+      mesh.visible = t >= visibleFrom;
+      mesh.material[0] = hidden && t < ROUND.turn ? backMat : faceMat;
       continue;
     }
     mesh.material[0] = t >= (i === HOLE ? ROUND.turn : ROUND.picks[i]) ? faceMat : backMat;
