@@ -1,6 +1,6 @@
 # ASTRA 02 · Önceki sürgü tasarımı
 
-Güncel [ASTRA 03 raporu](central-feed.md) ve [oynatıcı](../out/exports/ASTRA-Blackjack.html) artık merkezî beslemeyi kullanıyor. Aşağıdaki süreler önceki modeli anlatır.
+Önceki sürüm. Güncel tasarım [ASTRA 04](astra-04.md). Aşağıdaki süreler önceki modeli anlatır.
 
 [Eski 19 kartlık tur](https://github.com/cemalhekim/dealer-twin/blob/431dbf9/out/exports/ASTRA-Blackjack.html) aynı mühendislik ve oyuncu arayüzünde açılır. 15 → 16 için ikinci, masada açma için dördüncü bölümü seç. Ana sayfa, gripper ve player çıktılarının üçü de aynı kayıttan üretilir.
 

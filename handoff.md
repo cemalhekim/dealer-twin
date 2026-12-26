@@ -1,8 +1,8 @@
 # ASTRA / Dealer Twin — Proje devir belgesi
 
-[Güncel test raporu](engineering/central-feed.md) · [Kart bazlı deneyler](engineering/deal-sweep.csv)
+[Güncel tasarım raporu](engineering/astra-04.md) · [Kart bazlı deneyler](engineering/deal-sweep.csv) · [SCARA seçimi](engineering/scara.md)
 
-**ASTRA 03** · Tek hazne, masa altı döner kaset, merkezî asansör ve 30 mm vantuz hareketi. Mevcut Epson ve süpürge korundu. 19 kartlık kayıt 610–630 ms aralığında. İlk besleme dahil açılış 9,78 s. Bu süreler nominal kinematik modelde elde edildi. Donanımda doğrulanmadı. Önceki [ASTRA 02](engineering/slider.md) ile F3 ve CAD belgeleri tarihsel referanstır.
+**ASTRA 04** · Stäubli TS2-80 ile iki düzen. Önerilen 04-S (mekik ve kapalı döner kaset) en yavaş kartı 530 ms'de, 16 kartı 7,43 s'de verir. 04-L (masa altı kaset ve asansör) 560 ms ve 7,39 s. Temizlik 4,74 s. Süreler simülasyondan gelir, donanımda doğrulanmadı. Önceki [ASTRA 03](engineering/central-feed.md), [ASTRA 02](engineering/slider.md) ile F3 ve CAD belgeleri tarihsel referanstır. Aşağıdaki Epson ve F3 bölümleri bu eski sürümleri anlatır.
 
 ## İlk açılacak dosyalar
 
@@ -10,11 +10,13 @@ GitHub'dan klonla veya arşivi indir. HTML dosyalarını bilgisayarda WebGL2 des
 
 | İhtiyaç | Depo kökünden yol |
 |---|---|
-| Güncel ASTRA 03 masa animasyonu | [ASTRA-Blackjack.html](out/exports/ASTRA-Blackjack.html) |
+| Güncel masa animasyonu, 04-S | [ASTRA-Blackjack.html](out/exports/ASTRA-Blackjack.html) |
+| İkinci düzen, 04-L | [ASTRA-Blackjack-lift.html](out/exports/ASTRA-Blackjack-lift.html) |
+| ASTRA 04 parça listesi | [bom-astra04.psv](engineering/bom-astra04.psv) |
 | Yakın plan, ölçümler ve deneyler | [ASTRA.html](out/exports/ASTRA-EOAT/ASTRA.html) |
 | Mekanik teslim paketi | [ASTRA-EOAT.zip](out/exports/ASTRA-EOAT.zip) |
 | Montaj ve özel çene | [ASTRA.step](out/exports/ASTRA-EOAT/ASTRA.step) · [F3.step](out/exports/ASTRA-EOAT/F3.step) |
-| Malzeme listesi | [BOM.csv](out/exports/ASTRA-EOAT/BOM.csv) · [düzenlenebilir kaynak](engineering/bom.psv) |
+| F3 malzeme listesi (eski) | [BOM.csv](out/exports/ASTRA-EOAT/BOM.csv) · [düzenlenebilir kaynak](engineering/bom.psv) |
 | F3 deneyleri | [Deneyler.csv](out/exports/ASTRA-EOAT/Deneyler.csv) · [Eksenler.csv](out/exports/ASTRA-EOAT/Eksenler.csv) · [Sonuclar.json](out/exports/ASTRA-EOAT/Sonuclar.json) |
 | F3 pozları ve 13 kontrol | [replay.json](out/cad/replay.json) · [parça geometrisi](out/cad/parts.json) |
 | Sürgülü ana masa | [mühendislik](gripper3d/dist/gripper.html) · [oyuncu](gripper3d/dist/player.html) |

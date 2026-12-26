@@ -1,7 +1,7 @@
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { canvasTex } from "./table.js";
-export function station(world, origin, integrated = false) {
+export function station(world, origin, integrated = false, meta = {}) {
   const group = (root) => {
     let g = new T.Group();
     root.add(g);
@@ -10,6 +10,7 @@ export function station(world, origin, integrated = false) {
   const cell = group(world);
   cell.position.fromArray(origin);
   cell.scale.setScalar(0.001);
+  cell.rotation.z = meta.station_yaw || 0;
   const mat = (color, metalness = 0.3, roughness = 0.4) => new T.MeshStandardMaterial({ color, metalness, roughness });
   const dark = mat(0x1e2b37),
     metal = mat(0xbfcbd4, 0.74, 0.3),
@@ -52,6 +53,69 @@ export function station(world, origin, integrated = false) {
     a.rotation.x = Math.PI / 2;
     if (reverse) a.rotation.z = Math.PI;
     a.castShadow = false;
+  }
+  if (integrated && meta.layout === "slide") {
+    // Station frame in mm: pocket centre 0, cassette -91, magazine -182, feed +X.
+    const slider = group(cell), cage = group(cell), rim = group(cell);
+    const glass = new T.MeshStandardMaterial({color:0xa8dbea,transparent:true,opacity:.2,depthWrite:false});
+    const hoodMat = new T.MeshStandardMaterial({color:0x1b2631,metalness:.35,roughness:.42});
+    // Closed hood over magazine and cassette. One side opens in the section view.
+    const near = group(cell);
+    box(cell, hoodMat, -138, 0, 37, 187, 74, 2, .8);
+    box(cell, hoodMat, -138, 36.5, 19, 187, 2, 38, .8);
+    box(near, hoodMat, -138, -36.5, 19, 187, 2, 38, .8);
+    box(cell, hoodMat, -231, 0, 19, 2, 74, 38, .8);
+    box(near, hoodMat, -45.2, 0, 20, 1.2, 74, 36, .4);
+    box(near, rubber, -45.2, 0, 1.3, .8, 65, 2.2, .2);
+    box(cell, mint, -138, 0, 38.1, 120, 3, .3, .1);
+    // Open pocket, flush with the felt.
+    box(cell, dark, .5, 0, -2.6, 91, 66, 4, .2);
+    box(rim, metal, 45.25, 0, .2, 1.5, 66, 2.8, .3);
+    for (const s of [-1, 1]) {
+      box(rim, metal, 0, s*32.75, .7, 90, 1.5, 3.6, .3);
+      box(rim, gold, 0, s*32.75, 2.55, 84, .5, .1, 0);
+    }
+    // Magazine with a spring follower below the lane.
+    box(cell, gun, -100, 38, -90, 270, 5, 170);
+    box(cell, dark, -182, 0, -178, 104, 78, 8, 3);
+    for (const x of [-229, -135]) for (const y of [-34, 34]) box(cell, metal, x, y, -88, 4, 5, 172);
+    const stack = group(cell);
+    box(stack, ivory, -182, 0, -62.8, 88, 63, 124.4, 1);
+    for (let i=0;i<60;i++) box(stack, metal, -182, -31.6, -122+i*2, 86, .12, .17, 0);
+    box(stack, metal, -182, 0, -127.5, 90, 66, 5);
+    const pts = Array.from({length:241},(_,j)=>new T.Vector3(-182+18*Math.cos(j*Math.PI/24),18*Math.sin(j*Math.PI/24),-174+j*44/240));
+    const spring = put(cell, new T.TubeGeometry(new T.CatmullRomCurve3(pts),240,1.3,8,false), metal, 0,0,0);
+    // Cassette journalled about the feed axis, half below the tabletop.
+    cage.position.set(-91, 0, .15);
+    for (const s of [-1, 1]) {
+      const m = s > 0 ? glass : gun;
+      box(cage, m, 0, 0, s*1.45, 89, 29, 2, .3);
+      for (const y of [-26.5, 26.5]) box(cage, m, 0, y, s*1.45, 89, 11, 2, .3);
+      box(cage, gun, 0, s*33, 0, 89, 2, 5, .4);
+      box(cage, gold, s*30, 0, 2.5, 5, 24, .4, .1);
+    }
+    const ring = new T.TorusGeometry(35, 1.6, 10, 60);
+    const bearing = put(cage, ring, metal, -42, 0, 0);
+    bearing.rotation.y = Math.PI/2;
+    // Belt drive outside the card path.
+    const motor = cyl(cell, dark, -112, 0, -58, 11, 34);
+    motor.rotation.set(0, 0, Math.PI/2);
+    const pulley = cyl(cell, gold, -133, 0, -58, 8, 5);
+    pulley.rotation.set(0, 0, Math.PI/2);
+    // Twin pawls on one carriage. Body origin is the front face of the leading pawl.
+    for (const k of [0, 1]) for (const s of [-1, 1]) {
+      box(slider, gold, -1-k*91, s*18, 0, 2, 5, 5, .3);
+      box(slider, gun, -1-k*91, s*18, -21, 2, 4, 38, .3);
+    }
+    for (const s of [-1, 1]) box(slider, gun, -46.5, s*18, -41, 97, 5, 5, .8);
+    label(cell, "ASTRA   /   04-S", -138, 37.7, 20, 110, 14, true);
+    return { cell, slider, rim: near, update(t, mark, hole, cards, c) {
+      cage.rotation.x = c.cassette || 0;
+      const rise = mark.load.reduce((sum,v)=>sum+.3*T.MathUtils.smoothstep(t*100,v+15,v+20),0);
+      stack.position.z = rise;
+      spring.scale.z = 1 + rise/44;
+      spring.position.z = 174*(spring.scale.z-1);
+    }};
   }
   if (integrated) {
     // All coordinates relative to the centre of the lift at felt level, mm.
@@ -123,7 +187,7 @@ export function station(world, origin, integrated = false) {
       for(const x of [-46.5,46.5]) cyl(rim,metal,x,s*34,.02,.85,.1,6);
     }
     box(cell,dark,-100,41,-154,96,6,30,3);
-    label(cell,"ASTRA   /   03",-100,44.1,-154,83,11,true);
+    label(cell,"ASTRA   /   04-L",-100,44.1,-154,83,11,true);
     box(cell,mint,-100,44.2,-165,62,.6,1);
     return { cell, slider, rim, update(t, mark, hole, cards) {
       const job = mark.feed[hole];

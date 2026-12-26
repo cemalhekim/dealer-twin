@@ -1,36 +1,39 @@
-"""Compose contact runs and kinematic transfers in the original 100 Hz table timeline."""
+"""Compose feeder contact runs, robot transfers and the recorded sweep at 100 Hz.
+
+Two cells share the robot, the end effector and the round:
+  slide  ASTRA 04-S  shuttle, turning cassette and an open pocket on the felt
+  lift   ASTRA 04-L  under-table roller cage and vacuum elevator
+"""
 
 import itertools
 import json
 import math
+import sys
+from functools import lru_cache
 from pathlib import Path
 
 import mujoco as mj
 import numpy as np
 
-from .central_feed import (
-    COLD,
-    DEPTH,
-    LIFT,
-    PITCH,
-    STROKE_TICKS,
-    THICK,
-    TURN,
-    cage_pose,
-    schedule,
-    sightline,
-)
-from .joint_path import NOMINAL, audit, transfer
+from . import cassette_feed as cf
+from . import central_feed as lf
+from .joint_path import NOMINAL, ROBOT, audit, forward, joints, profile, s_curve, smooth, transfer
 from .reveal import reveal
 from .round_plan import HOLE, INITIAL, round_plan
 from .run_scenario import deal_plan
 from .slider import ramp, special
 
-O = np.array([0.0, 0.150, 0.0])
-HOME = O + [0, 0, THICK + 0.002 + 0.030]
+LAYOUTS = {"slide": "integrated.json", "lift": "integrated-lift.json"}
+O = np.array([0.0, 0.280, 0.0])  # pickup centre
 WRIST = 0.092
-CLOCK = -math.pi / 3
-VIA = np.array([-0.27, 0.17, 0.245])
+CLOCK = -math.pi / 2  # scoop points at the players, away from the hood
+CUP = 0.002
+STROKE = 0.030
+STROKE_TICKS = 6
+LIFT_LEAD = 2  # vertical lift ticks before the arm starts to travel
+THICK = 0.0003
+SWEEP_JOIN = 24  # recorded ticks between the old clear command and the ready pose
+TOOLING = ("scoop", "roller", "guide", "feeder", "presser", "trapdoor")
 
 
 def yaw(a):
@@ -48,31 +51,151 @@ def rotate(v, a):
     return np.array([c * v[0] - s * v[1], s * v[0] + c * v[1], v[2]])
 
 
+def heading(q):
+    return 2 * math.atan2(q[3], q[0])
+
+
 def blend(a, b, t):
     return a + (b - a) * ramp(t)
-
-
-def path(t, *points):
-    for (i, a), (j, b) in itertools.pairwise(points):
-        if t <= j:
-            return blend(a, b, (t - i) / (j - i))
-    return points[-1][1]
 
 
 def pose(x, q=None):
     return np.r_[x, yaw(0) if q is None else q]
 
 
-def compose(acc=NOMINAL, optimize=True, seal_ticks=2, release_ticks=1):
+class Station:
+    """Feeder frame: +X is the feed direction, card long side along X."""
+
+    yaw = 0.0
+
+    def world(self, x, q=None):
+        return pose(
+            O + rotate(np.asarray(x, float), self.yaw),
+            mul(yaw(self.yaw), yaw(0) if q is None else q),
+        )
+
+    def place(self, x, q=None):
+        """Table cards have their long side along local Y."""
+        return self.world(x, mul(yaw(0) if q is None else q, yaw(-math.pi / 2)))
+
+
+@lru_cache(maxsize=1)
+def feeder_run():
+    result, rows = cf.run(record=True)
+    assert result["ok"], result
+    return result, rows
+
+
+@lru_cache(maxsize=1)
+def reveal_run():
+    return reveal(45, 95, 120, 30)
+
+
+class SlideFeed(Station):
+    """Absolute clock of the shuttle. Rows come from the contact experiment."""
+
+    yaw = math.pi / 2  # hood behind the pocket, on the robot side
+    prep = (cf.PUSH + cf.RETRACT) / 100
+    contact_z = (cf.POCKET_Z + 1000 * THICK) * 0.001
+
+    def __init__(self):
+        self.result, self.rows = feeder_run()
+        self.cycle = cf.PUSH + cf.RETRACT
+        self.push = []  # push[i] sends card i to the pocket and loads card i+1
+        self.load = []
+        self.second = self.cycle + cf.TURN + 2
+
+    def begin(self, tick):
+        self.load.append(tick - self.cycle)
+
+    def request(self, i, tick, last_pick):
+        start = tick if i == 0 or i >= INITIAL else last_pick + cf.CLEAR
+        if i:
+            start = max(start, last_pick + cf.CLEAR, self.push[-1] + self.cycle)
+        if i == HOLE:
+            start = max(start, self.load[i] + self.second)
+        self.push.append(start)
+        self.load.append(start)
+        return start, start + cf.PUSH + cf.SETTLE
+
+    def card(self, i, tick):
+        if tick <= self.load[i]:
+            return None
+        if i < len(self.push) and tick > self.push[i]:
+            j = min(tick - self.push[i], self.cycle)
+            row = self.rows[self.second + j - 1][7:14] if i == HOLE else self.rows[j - 1][:7]
+        else:
+            last = self.second if i == HOLE else self.cycle
+            row = self.rows[min(tick - self.load[i], last) - 1][7:14]
+        return self.place(np.asarray(row[:3]) * 0.001, row[3:7])
+
+    def shuttle(self, tick):
+        for start in [self.load[0], *self.push]:
+            if start < tick <= start + self.cycle:
+                return self.rows[tick - start - 1][14:16]
+        return np.zeros(2)
+
+    def angle(self, tick):
+        j = tick - self.load[HOLE] - self.cycle if len(self.load) > HOLE else 0
+        return math.pi * ramp(j / cf.TURN)
+
+    def stack(self, tick, j):
+        """Depth of waiting card j below the lane."""
+        gone = sum(smooth((tick - s - cf.PUSH - 2) / 5) for s in self.load[:j])
+        return self.place([-2 * cf.PITCH * 0.001, 0, THICK / 2 - (j - gone) * THICK])
+
+    def turning(self, tick):
+        return self.load[HOLE] < tick <= self.push[HOLE]
+
+
+class LiftFeed(Station):
+    prep = 0.0
+    contact_z = THICK
+
+    def __init__(self):
+        self.jobs = []
+
+    def begin(self, tick):
+        pass
+
+    def request(self, i, tick, last_pick):
+        job = lf.schedule(i, tick, self.jobs[-1] if self.jobs else None, last_pick)
+        self.jobs.append(job)
+        return job.start, job.ready
+
+    def card(self, i, tick):
+        job = self.jobs[i]
+        if tick < job.start:
+            return None
+        x, z, theta = job.state(tick)
+        return self.place([x, 0, z + THICK / 2], lf.cage_pose(theta))
+
+    def stack(self, tick, j):
+        gone = sum(smooth((tick - job.start - 10) / 4) for job in self.jobs[:j])
+        return self.place(
+            [-2 * lf.PITCH, 0, -lf.DEPTH + THICK / 2 - (j - gone) * THICK]
+        )
+
+    def turning(self, tick):
+        job = self.jobs[HOLE]
+        return job.start <= tick <= job.depart
+
+    def height(self, tick, picks, total):
+        h = 0.0
+        for i, job in enumerate(self.jobs):
+            down = round(picks[i] * 100) + 2 if i < len(self.jobs) - 1 else total - lf.LIFT
+            h += ramp((tick - job.lift) / lf.LIFT) - ramp((tick - down) / lf.LIFT)
+        return h
+
+
+def compose(acc=NOMINAL, seal_ticks=2, release_ticks=1, layout="slide"):
     if seal_ticks < 1 or release_ticks < 1:
         raise ValueError("Positive vacuum engagement and vent times required")
     data = json.loads(Path("out/cad/replay.json").read_text())
-    m = data["meta"]
+    m, caps = data["meta"], data["captions"]
     marks = m["marks"]
-    caps = data["captions"]
     assert m["fps"] == 100 and special(HOLE + 1, 7)
     src = data.pop("frames")
-    base = src[0]
     old = m["tracked"]
     removed = {"feed", "rotor", "finger_up", "finger_down", "magazine", "follower"}
     keep = [k for k in old if k not in removed]
@@ -80,21 +203,32 @@ def compose(acc=NOMINAL, optimize=True, seal_ticks=2, release_ticks=1):
     data["geoms"] = [
         g for g in data["geoms"] if g["body"] not in removed and g["body"] != "tool"
     ]
-    m["slider"] = True
-    m["central"] = True
-    m["passive"] = False
-    m["origin"] = O.tolist()
+    feed = SlideFeed() if layout == "slide" else LiftFeed()
+    m.update(
+        slider=True, central=True, passive=False, layout=layout, origin=O.tolist(),
+        station_yaw=feed.yaw, robot=ROBOT, flips=[],
+    )
     m["shoe"]["pos"] = O[:2].tolist()
-    m["shoe"]["stack_top"] = O[2] - DEPTH + THICK
-    m["flips"] = []
-    turn = reveal(45, 95, 120, 30)
+    m["shoe"]["stack_top"] = O[2]
+    turn = reveal_run()
     assert abs(turn[-1, 10]) > 0.999
-    original = round(marks["cleanup_start"] * 100) - 1
+    recorded = marks["cleanup_start"]
+    first = round(recorded * 100) - 1
 
     def bodies(f):
         return {n: np.array(f["b"][old.index(n)]) for n in keep}
 
-    target = bodies(src[original])
+    initial, target = bodies(src[0]), bodies(src[first])
+
+    def relative(b):
+        """Scoop parts seen from the tool, heading removed."""
+        a = heading(b["tool"][3:])
+        return {
+            k: pose(rotate(b[k][:3] - b["tool"][:3], -a), mul(yaw(-a), b[k][3:]))
+            for k in TOOLING
+        }
+
+    folded = relative(initial)
     # Locate the reveal patch from its settled card. Do not prescribe its trajectory.
     patch = target["c16"][:3] - turn[-1, 7:10]
 
@@ -105,91 +239,78 @@ def compose(acc=NOMINAL, optimize=True, seal_ticks=2, release_ticks=1):
     goals = {k: target[k] for k in m["cards"]}
     goals["c08"] = felt(turn[0, :7])
     goals["c16"] = felt(turn[0, 7:14])
-    initial = bodies(base)
-    # Reserve cards stay in the mounted deck until their feed window.
-    for j, k in enumerate(m["cards"]):
-        initial[k] = pose(
-            O + [-2 * PITCH, 0, -DEPTH + THICK / 2 - j * THICK], yaw(-math.pi / 2)
-        )
-    frames = []
-    picks = []
-    released = []
-    requests = []
-    events = []
-    placed = {}
-    marks["stage"] = []
-    marks["legs"] = []
-    slide = O + [0, 0, -DEPTH]
-    feeds = []
-    pad = HOME.copy()
-    angle = 0.0
-    wrist = WRIST
+    contact = O + [0, 0, feed.contact_z + CUP]
+    HOME = contact + [0, 0, STROKE]
+    frames, picks, released, requests, events, contacts = [], [], [], [], [], []
+    placed, starts = {}, []
+    marks.update(stage=[], legs=[], ready=[])
+    pad, angle, wrist = HOME.copy(), 0.0, WRIST
 
-    def tick(vac=False, override=None):
-        b = dict(initial)
-        b.update(placed)
-        if override:
-            b.update(override)
-        tool = np.array([*pad[:2], wrist])
-        q = yaw(angle + CLOCK)
-        b["tool"] = pose(tool, q)
-        b["pad"] = pose(pad + [0, 0, 0.002], q)
-        b["slider"] = pose(slide)
-        for k in ["scoop", "roller", "guide", "feeder", "presser", "trapdoor"]:
-            v = initial[k]
-            b[k] = pose(
-                tool + rotate(v[:3] - initial["tool"][:3], angle + CLOCK), mul(q, v[3:])
-            )
-        write(b, base["c"], vac)
+    def now():
+        return len(frames) / 100
 
     def write(b, ctrl, vac):
         c = {k: v for k, v in ctrl.items() if k not in ("feed", "flip", "clamp")}
         c["vacuum"] = int(vac)
         c["pad"] = round(float(b["tool"][2] - b["pad"][2] + 0.002), 6)
-        c["slide"] = round(float(b["slider"][2] + DEPTH), 6)
         c["normal"] = round(float(1 - 2 * np.sum(b["c16"][4:6] ** 2)), 5)
         frames.append(
             {
                 "t": now() + 0.01,
-                "b": np.array([b[k] for k in m["tracked"]]).round(7).tolist(),
+                "b": np.array([b[k] for k in keep] + [feed.world([0, 0, 0])]),
                 "c": c,
             }
         )
 
-    def now():
-        return len(frames) / 100
+    def tick(vac=False, override=None, parts=folded):
+        b = {**initial, **placed, **(override or {})}
+        tool, a = np.array([*pad[:2], wrist]), angle + CLOCK
+        b["tool"] = pose(tool, yaw(a))
+        b["pad"] = pose(pad + [0, 0, 0.002], yaw(a))
+        for k in TOOLING:
+            v = parts[k]
+            b[k] = pose(tool + rotate(v[:3], a), mul(yaw(a), v[3:]))
+        write(b, src[0]["c"], vac)
 
     def idle(n):
         for _ in range(n):
             tick()
 
-    def transport(k, card, goal, endYaw, dealing=True):
+    def transport(k, card, goal, end_yaw, dealing=True):
         nonlocal pad, angle, wrist
         # Keep the suction point fixed on the carried card.
         offset = pad - card[:3]
-        end = goal[:3] + rotate(offset, endYaw)
-        start = pad.copy()
+        end = goal[:3] + rotate(offset, end_yaw)
         z0 = wrist
         if dealing:
             marks["legs"].append([len(frames), None, k, "out"])
-            motion = list(transfer(start, end, endYaw, acc, optimize=optimize))
+            start = np.r_[pad[:2], HOME[2]]
+            motion = list(transfer(start, end, end_yaw, acc))
+            for j in range(STROKE_TICKS - LIFT_LEAD):
+                # Finish the lift in flight.
+                motion[j][0][2] = blend(
+                    contact[2], HOME[2], (j + 1 + LIFT_LEAD) / STROKE_TICKS
+                )
         else:
             # Local return of the upcard after the on-felt reveal.
+            start = pad.copy()
             cruise = np.array([*end[:2], start[2]])
             motion = [
-                (path(i, (0, start), (13, cruise), (32, end)), ramp(i / 32))
+                (
+                    blend(start, cruise, i / 13) if i <= 13 else blend(cruise, end, (i - 13) / 19),
+                    ramp(i / 32),
+                )
                 for i in range(1, 33)
             ]
-        duration = len(motion)
+        n = len(motion)
         for i, (pad, u) in enumerate(motion, 1):
-            angle = endYaw * u
+            angle = end_yaw * u
             wrist = WRIST if dealing else blend(z0, WRIST, (i - 13) / 19)
-            p = pad - rotate(offset, angle)
             q = mul(yaw(angle), card[3:])
             # Correct sub-degree pickup skew progressively, not by jumping at release.
             dest = goal[3:] * (1 if np.dot(q, goal[3:]) >= 0 else -1)
-            q = blend(q, dest, (i - duration + 9) / 9)
-            tick(True, {k: pose(p, q / np.linalg.norm(q))})
+            q = blend(q, dest, (i - n + 9) / 9)
+            tick(True, {k: pose(pad - rotate(offset, angle), q / np.linalg.norm(q))})
         if dealing:
             marks["legs"][-1][1] = len(frames)
         placed[k] = goal
@@ -199,59 +320,60 @@ def compose(acc=NOMINAL, optimize=True, seal_ticks=2, release_ticks=1):
 
     def back(label=None):
         nonlocal pad, angle, wrist
-        start = pad.copy()
-        q0 = angle
-        z0 = wrist
+        q0, z0 = angle, wrist
         marks["legs"].append([len(frames), None, label or marks["legs"][-1][2], "back"])
-        for pad, u in transfer(
-            start, HOME, -q0, acc, returning=True, optimize=optimize
-        ):
+        for pad, u in transfer(pad.copy(), HOME, -q0, acc, returning=True):
             angle = q0 * (1 - u)
-            wrist = z0 + (WRIST - z0) * u
+            wrist = blend(z0, WRIST, u)
             tick()
-
         marks["legs"][-1][1] = len(frames)
 
     def serve(i):
         nonlocal pad
         k = plan[i][0]
         trigger = round(100 * requests[-1]) if i >= INITIAL else len(frames)
-        job = schedule(
-            i,
-            trigger,
-            feeds[-1] if feeds else None,
-            round(picks[-1] * 100) if picks else None,
-        )
-        feeds.append(job)
-        marks["stage"].append(job.start / 100)
-        if i == HOLE:
-            marks["half_start"] = job.center / 100
-        # Wait for the vertical stop. Feed is composited below from the
-        # same absolute clock, including any overlap with the previous arm leg.
-        idle(max(0, job.ready - len(frames)))
-        q = mul(cage_pose(math.pi if job.flip else 0), yaw(-math.pi / 2))
-        card = pose(O + [0, 0, THICK / 2], q)
-        contact = O + [0, 0, 0.002 + THICK]
-        for j in range(1, STROKE_TICKS + 1):
-            pad = blend(HOME, contact, j / STROKE_TICKS)
-            tick(False, {k: card})
+        start, ready = feed.request(i, trigger, round(picks[-1] * 100) if picks else 0)
+        starts.append(start)
+        marks["stage"].append(start / 100)
+        marks["ready"].append(ready / 100)
+        # The cup lands one tick after both the arm and the card have stopped.
+        # Its descent overlaps the end of the return or the feed itself.
+        touch = max(len(frames), ready) + 1
+        contacts.append(touch)
+        pad = HOME.copy()
+        idle(touch - len(frames))
+        for j in range(STROKE_TICKS):
+            f = frames[touch - 1 - j]["b"]
+            f[keep.index("pad")][2] = (
+                blend(HOME, contact, (STROKE_TICKS - j) / STROKE_TICKS)[2] + 0.002
+            )
+            frames[touch - 1 - j]["c"]["pad"] = round(
+                float(f[keep.index("tool")][2] - f[keep.index("pad")][2] + 0.002), 6
+            )
+        pad = contact.copy()
+        card = feed.card(i, touch)
         for _ in range(seal_ticks):
             tick(True, {k: card})
         picks.append(now())
-        for j in range(1, STROKE_TICKS + 1):
+        for j in range(1, LIFT_LEAD + 1):
             pad = blend(contact, HOME, j / STROKE_TICKS)
-            held = pose(pad - [0, 0, 0.002 + THICK / 2], q)
+            held = pose(card[:3] + [0, 0, pad[2] - contact[2]], card[3:])
             tick(True, {k: held})
-        transport(
-            k, held, goals[k], plan[i][3] + (-math.pi / 2 if job.flip else math.pi / 2)
-        )
+        # Card faces are point symmetric. Take the quarter or half turn that
+        # matches the recorded target pose.
+        end_yaw = plan[i][3] + (math.pi / 2 if feed.yaw == 0 else 0)
+        q = mul(yaw(end_yaw), card[3:])
+        if abs(np.dot(q, goals[k][3:])) < 0.7:
+            end_yaw -= math.pi
+        transport(k, held, goals[k], end_yaw)
         released.append(now())
-        back()
 
     idle(30)
+    feed.begin(len(frames))
     marks["deal_start"] = now()
     for i in range(INITIAL):
         serve(i)
+        back()
     idle(35)
     decide = now()
     for seat, action, draw in round_plan()[1]:
@@ -260,17 +382,16 @@ def compose(acc=NOMINAL, optimize=True, seal_ticks=2, release_ticks=1):
         if draw is not None:
             requests.append(now())
             serve(draw)
+            back()
     opening = now()
     approach = patch + turn[0, 14:17]
-    for pad, u in transfer(HOME, approach, 0, acc, optimize=optimize):
-        wrist = WRIST
+    for pad, u in transfer(HOME, approach, 0, acc):
         tick()
     marks["turn_start"] = now()
     for j, row in enumerate(turn):
         pad = patch + row[14:17]
         wrist = WRIST + 0.086 * ramp(j / 16)
-        a = felt(row[:7])
-        b = felt(row[7:14])
+        a, b = felt(row[:7]), felt(row[7:14])
         if "visible" not in marks and 1 - 2 * sum(b[4:6] ** 2) > 0:
             marks["visible"] = now()
         tick(j >= 3, {"c08": a, "c16": b})
@@ -281,159 +402,171 @@ def compose(acc=NOMINAL, optimize=True, seal_ticks=2, release_ticks=1):
     back("c08-reveal")
     serve(18)
     settle = now()
-    # Hand over to the existing measured sweep, including the live gate and bin.
-    for i in range(1, 101):
-        pad = path(
-            i,
-            (0, HOME),
-            (25, HOME + [0, 0, 0.18]),
-            (55, VIA),
-            (100, target["pad"][:3] - [0, 0, 0.002]),
-        )
-        angle = -CLOCK * ramp(i / 40)
-        wrist = pad[2] + blend(WRIST - HOME[2], 0.059, i / 100)
-        tick()
+    marks["dealt"] = len(frames)
+
+    def travel(end, end_z, end_ext, end_heading, count, lift, before, after):
+        """Slow joint move outside the timed deal. `before`/`after` give scoop parts."""
+        nonlocal pad, angle, wrist
+        a, b = joints(pad), joints(end)
+        h0, z0, e0 = angle + CLOCK, wrist, wrist - pad[2]
+        n = max(count, profile(a, b, end_heading - h0, acc)[0])
+        for i in range(1, n + 1):
+            u = float(s_curve(i / n, 0.4)[0])
+            xy = forward(a + (b - a) * u)
+            wrist = blend(blend(z0, z0 + lift, i / n * 4), end_z, (i / n - 0.55) / 0.45)
+            pad = np.array([*xy, wrist - blend(e0, end_ext, i / n)])
+            angle = blend(h0, end_heading, i / n) - CLOCK
+            yield before, after, i / n
+
+    # Wait for the payout at the start of the sweep, scoop open above the felt.
+    join = first + 1 + SWEEP_JOIN
+    entry = bodies(src[join - 1])
+    opened = relative(entry)
+
+    def mix(a, b, t):
+        out = {}
+        for k in TOOLING:
+            q = blend(a[k][3:], b[k][3:] * (1 if a[k][3:] @ b[k][3:] >= 0 else -1), t)
+            out[k] = pose(blend(a[k][:3], b[k][:3], t), q / np.linalg.norm(q))
+        return out
+
+    ext = entry["tool"][2] - (entry["pad"][2] - 0.002)
+    for a, b, u in travel(
+        entry["tool"][:3], entry["tool"][2], ext, heading(entry["tool"][3:]), 60, 0.06,
+        folded, opened,
+    ):
+        tick(parts=mix(a, b, (u - 0.25) / 0.6))
+    for _ in range(40):
+        tick(parts=opened)
     cleanup = now()
-    dt = cleanup - marks["cleanup_start"]
-    for key in ("cleanup_start", "gate_open", "gate_close", "dump", "park", "end"):
+    dt = cleanup - join / 100
+    for key in ("gate_open", "gate_close", "dump"):
         marks[key] += dt
     marks["arc"] = [v + dt for v in marks["arc"]]
+    marks["cleanup_start"] = cleanup
+    stop = round((marks["dump"] - dt) * 100) + 2
+    for f in src[join:stop]:
+        write(bodies(f), f["c"], False)
+    # Refold and unwind J4 over a clear zone while the bin settles.
+    last = bodies(src[stop - 1])
+    track = [heading(np.array(f["b"][old.index("tool")][3:])) for f in src[join - 1 : stop]]
+    pad = last["tool"][:3] - [0, 0, ext]
+    wrist = last["tool"][2]
+    angle = float(np.unwrap(track)[-1]) - CLOCK
+    shut = relative(last)
+    marks["park"] = now()
+    k = stop
+    for a, b, u in travel(HOME, WRIST, WRIST - HOME[2], CLOCK, 120, 0.05, shut, folded):
+        bed = bodies(src[min(k, len(src) - 1)])
+        placed.update({c: bed[c] for c in [*m["cards"], "liner"]})
+        tick(parts=mix(a, b, (u - 0.1) / 0.6))
+        k += 1
+    idle(20)
     marks.update(
-        turn=marks.pop("visible"),
-        settle=settle,
-        picks=picks,
-        decisions=events,
-        requests=requests,
+        turn=marks.pop("visible"), settle=settle, picks=picks, decisions=events,
+        requests=requests, end=now(), contact=[t / 100 for t in contacts],
     )
     m["release"] = released
-    starts = [
-        0,
-        marks["half_start"],
-        decide,
-        opening,
-        marks["reveal"],
-        settle,
-        cleanup,
-    ] + [v["t0"] + dt for v in caps[7:]]
+
+    # Overlay the feeder on the same clock.
+    total = len(frames)
+    lane = keep.index
+    for i, k in enumerate(m["cards"]):
+        begin = feed.load[i] if layout == "slide" else feed.jobs[i].start - 1
+        for t in range(1, contacts[i] + 1):
+            frames[t - 1]["b"][lane(k)] = (
+                feed.stack(t, i) if t <= begin else feed.card(i, t)
+            )
+    points, turns = [], []
+    for t, f in enumerate(frames, 1):
+        if layout == "slide":
+            x, z = feed.shuttle(t)
+            f["b"][-1] = feed.world([(cf.PAWL_HOME + x) * 0.001, 0, z * 0.001])
+            f["c"]["slide"] = round(x * 0.001, 6)
+            f["c"]["cassette"] = round(feed.angle(t), 5)
+        else:
+            h = feed.height(t, picks, total)
+            f["b"][-1] = feed.world([0, 0, lf.DEPTH * (h - 1)])
+            f["c"]["slide"] = round(h * lf.DEPTH, 6)
+        v = f["b"][lane("c16")]
+        f["c"]["normal"] = round(float(1 - 2 * np.sum(v[4:6] ** 2)), 5)
+        if feed.turning(t):
+            rot = np.empty(9)
+            mj.mju_quat2Mat(rot, v[3:])
+            shape = cf.PRINT if layout == "slide" else cf.CORNERS
+            pts = shape[:, [1, 0, 2]] @ rot.reshape(3, 3).T / 1000 + v[:3] - O
+            points.append(pts)
+            turns.append(f["c"].get("cassette", 0))
+    points = np.array(points)
+    m["timing"].update(
+        deal_cycles=[
+            round(t - s, 4)
+            for s, t in zip([marks["deal_start"]] + released[:15] + requests, released)
+        ],
+        prep=feed.prep, seal=seal_ticks / 100, vent=release_ticks / 100,
+        cleanup_total=round(marks["dump"] - cleanup, 3),
+        clear=round(m["timing"]["clear"] - SWEEP_JOIN / 100, 3),
+        motion=audit(frames, m),
+    )
+    tm, motion = m["timing"], m["timing"]["motion"]
+    if layout == "slide":
+        marks["push"], marks["load"] = feed.push, feed.load
+        marks["half_start"] = (feed.load[HOLE] + feed.cycle) / 100
+        marks["turn_ticks"] = cf.TURN
+        tm["feeder"] = feed.result
+        hidden = cf.hidden(points[..., [1, 0, 2]] * [1000, -1000, 1000], turns, O)
+        head = {
+            "name": "Mekik ve döner kaset",
+            "ok": feed.result["ok"],
+            "detail": f"MuJoCo teması · 15. kart {np.hypot(*feed.result['a'][:2]):.2f} mm, 16. kart {np.hypot(*feed.result['b'][:2]):.2f} mm sapma · en yüksek nokta {feed.result['peak']:.1f} mm.",
+        }
+    else:
+        marks["feed"] = [vars(j) for j in feed.jobs]
+        marks["half_start"] = feed.jobs[HOLE].center / 100
+        marks["turn_ticks"] = lf.TURN
+        hidden = lf.sightline(points.reshape(-1, 3), O)
+        head = {
+            "name": "İki konumlu besleme",
+            "ok": all(j.ready < t for j, t in zip(feed.jobs, contacts)),
+            "detail": "Tek deste, kapalı döner kaset ve 82 mm asansör. Hareketler kinematik.",
+        }
+    bounds = [0, marks["half_start"], decide, opening, marks["reveal"], settle, cleanup]
+    bounds += [v["t0"] + dt for v in caps[7:]]
+    bounds[-1] = max(bounds[-1], marks["park"])
     for i, c in enumerate(caps):
-        c.update(t0=starts[i], t1=starts[i + 1] if i < 11 else marks["end"])
-    caps[0].update(
-        text="Tek deste masanın altında. Asansör kartı keçe hizasına getirir. Vantuz 30 mm kalkar ve kol doğrudan hedefe gider."
-    )
-    caps[1].update(
-        title="2 · 15 → 16",
-        text="15. kart alınırken kapalı kanaldaki kaset 16. kartı çevirir. Boşalan asansör kartı sırtı yukarı getirir.",
-    )
+        c.update(t0=bounds[i], t1=bounds[i + 1] if i < len(caps) - 1 else marks["end"])
+    m["duration"] = marks["end"]
+    texts = {
+        "slide": (
+            "Mekik tek strokta sıradaki kartı yuvaya, arkasındakini kapalı kasete iter. Vantuz iner, 30 mm kaldırır ve kalkış uçuşta tamamlanır.",
+            "15. kart yuvadayken kaset 16. kartı kapalı kutunun içinde 180° çevirir. Robot beklemez.",
+        ),
+        "lift": (
+            "Tek deste masanın altında. Asansör kartı keçe hizasına getirir. Vantuz 30 mm kaldırır ve kalkış uçuşta tamamlanır.",
+            "15. kart alınırken kapalı kanaldaki kaset 16. kartı çevirir. Boşalan asansör kartı sırtı yukarı getirir.",
+        ),
+    }[layout]
+    caps[0].update(text=texts[0])
+    caps[1].update(title="2 · 15 → 16", text=texts[1])
     caps[3].update(
         text="Vantuz açık 6♦ kartını kenarından kaldırır. Üstündeki 10♣ temasla dönerek açılır. Kol 6♦ kartını geri bırakır."
     )
-    caps[-1].update(text="Kapak kapanır. Kol hazırlama istasyonuna döner.")
-    for f in src[original + 1 :]:
-        b = bodies(f)
-        b["slider"] = pose(slide)
-        write(b, f["c"], False)
-    # Rewind one revolution in a clear zone with the cup retracted.
-    # Otherwise the return to the new pickup position winds J4 past -360°.
-    parked = b["tool"][:3]
-    safe = np.array([-0.405, 0.208, 0.325])
-    for i in range(1, 151):
-        xyz = path(
-            i,
-            (0, parked),
-            (25, safe),
-            (106, safe),
-            (126, np.array([0.0, 0.15, 0.325])),
-            (150, [*HOME[:2], WRIST]),
-        )
-        rewind = math.tau * ramp((i - 25) / 81) + CLOCK * ramp((i - 106) / 44)
-        final = b.copy()
-        for k in [
-            "tool",
-            "pad",
-            "scoop",
-            "roller",
-            "guide",
-            "feeder",
-            "presser",
-            "trapdoor",
-        ]:
-            final[k] = pose(
-                xyz + rotate(b[k][:3] - parked, rewind), mul(yaw(rewind), b[k][3:])
-            )
-        final["pad"][2] = xyz[2] - blend(0.059, WRIST - HOME[2], (i - 126) / 24) + 0.002
-        write(final, f["c"], False)
-    m["duration"] = marks["end"] = caps[-1]["t1"] = now()
-    m["timing"]["deal_cycles"] = [
-        round(t - s, 4)
-        for s, t in zip([marks["deal_start"]] + released[:15] + requests, released)
-    ]
-    metrics = audit(frames, m)
-    m["timing"]["motion"] = metrics
-    m["timing"]["prep"] = COLD / 100
-    m["timing"]["seal"] = seal_ticks / 100
-    m["timing"]["vent"] = release_ticks / 100
-    xy, z, j4 = metrics["speed"][:3]
-    marks["feed"] = [vars(job) for job in feeds]
-    marks["turn_ticks"] = TURN
-    # Spring follower indexes the remaining stack once the top card has
-    # cleared the deck. Account for the 19 separate bodies in the magazine.
-    for i, job in enumerate(feeds):
-        idx = keep.index(m["cards"][i])
-        for t in range(1, job.start):
-            advance = sum(ramp((t - prev.start - 10) / 4) for prev in feeds[:i])
-            frames[t - 1]["b"][idx][2] += THICK * advance
-    # The elevator drops only after the cup has carried the previous card
-    # clear. Empty between requests, flush once the last hand is complete.
-    for i, job in enumerate(feeds):
-        idx = keep.index(m["cards"][i])
-        end = round(picks[i] * 100)
-        for t in range(job.start, end + 1):
-            x, zc, theta = job.state(t)
-            q = mul(cage_pose(theta), yaw(-math.pi / 2))
-            f = frames[t - 1]
-            f["b"][idx] = pose(O + [x, 0, zc + THICK / 2], q).tolist()
-            if i == HOLE:
-                f["c"]["normal"] = math.cos(theta)
-        for t in range(
-            job.lift, (end + 2 + LIFT + 1 if i < len(feeds) - 1 else len(frames) + 1)
-        ):
-            h = ramp((t - job.lift) / LIFT)
-            if i < len(feeds) - 1:
-                h -= ramp((t - end - 2) / LIFT)
-            if i == len(feeds) - 1:
-                h -= ramp((t - len(frames) + LIFT) / LIFT)
-            f = frames[t - 1]
-            f["b"][-1] = pose(O + [0, 0, DEPTH * (h - 1)]).tolist()
-            f["c"]["slide"] = h * DEPTH
-    from .slider import CORNERS
-
-    corners = []
-    job = feeds[HOLE]
-    for f in frames[job.start - 1 : job.depart]:
-        v = np.array(f["b"][keep.index("c16")])
-        rot = np.empty(9)
-        mj.mju_quat2Mat(rot, v[3:7])
-        corners.append(CORNERS[:, [1, 0, 2]] @ rot.reshape(3, 3).T / 1000 + v[:3] - O)
-    shielded = sightline(np.vstack(corners), O)
+    caps[-1].update(text="Kapak kapanır. Kol besleme noktasına döner.")
+    for f in frames:
+        f["b"] = f["b"].round(7).tolist()
     stroke = np.ptp([f["c"]["pad"] for f in frames])
     from .load_check import verify
 
     data["frames"] = frames
-    loads = verify(data)
-    m["timing"]["loads"] = loads
+    loads = tm["loads"] = verify(data)
+    use = np.array(motion["deal_speed"]) / motion["catalogue"]
+    full = np.array(motion["full_speed"]) / motion["catalogue"]
     data["checks"] = [
-        {
-            "name": "İki konumlu besleme",
-            "ok": all(
-                j.ready <= round(t * 100) - STROKE_TICKS - seal_ticks
-                for j, t in zip(feeds, picks)
-            ),
-            "detail": "Tek deste, kapalı döner kaset ve 82 mm asansör. Hareketler kinematik.",
-        },
+        head,
         {
             "name": "Kapalı kartın görüşü",
-            "ok": shielded,
-            "detail": "Dönüş boyunca kart köşelerinden dört kamera mesafesine ışın testi.",
+            "ok": hidden,
+            "detail": "16. kart kaset içindeyken kart köşelerinden dört kamera mesafesine ışın testi.",
         },
         {
             "name": "Vantuz stroku",
@@ -456,31 +589,44 @@ def compose(acc=NOMINAL, optimize=True, seal_ticks=2, release_ticks=1):
             "detail": "İki tur, hit, double ve krupiye çekişi. Taşıma hareketleri kinematik.",
         },
         {
-            "name": "Epson PTP hızları · dağıtım",
-            "ok": metrics["speed_ok"],
-            "detail": f"100 Hz tepe değerleri · XY {xy:.2f} m/s · Z {z:.2f} m/s · J4 {math.degrees(j4):.0f}°/s. İvme sınırları varsayımsal.",
+            "name": f"{ROBOT} eksen hızları",
+            "ok": motion["speed_ok"],
+            "detail": "Katalog sınırına oran, J1/J2/J3/J4 · dağıtım "
+            + "/".join(f"%{100 * v:.0f}" for v in use)
+            + " · tüm tur "
+            + "/".join(f"%{100 * v:.0f}" for v in full)
+            + f". Uç ivmesi {motion['tcp_accel']:.0f} m/s².",
         },
         {
             "name": "Dağıtım < 650 ms",
-            "ok": max(m["timing"]["deal_cycles"]) < 0.65
-            and sum(m["timing"]["deal_cycles"][:INITIAL]) < 10.4,
+            "ok": max(tm["deal_cycles"]) < 0.65
+            and sum(tm["deal_cycles"][:INITIAL]) + tm["prep"] < 10.4,
             "detail": "Komut zaman çizelgesi. Kolun gerçek çevrim süresi doğrulanmadı.",
         },
         {
-            "name": "Süpürme ve boşaltma",
-            "ok": loads["bin_count"] == 19,
-            "detail": "Önceki MuJoCo kaydından 19 kartlık temizleme bölümü. Yeni uçla tekrar ölçülmedi.",
+            "name": "Süpürme ve boşaltma < 5 s",
+            "ok": loads["bin_count"] == 19 and tm["cleanup_total"] < 5,
+            "detail": "Kart temasları önceki MuJoCo kaydından. Kol süpürme başlangıcında bekler. Yeni uçla tekrar ölçülmedi.",
         },
     ]
     return data
 
 
+def main():
+    for layout in sys.argv[1:] or LAYOUTS:
+        data = compose(layout=layout)
+        tm = data["meta"]["timing"]
+        print(
+            layout, len(data["frames"]), "kare · en yavaş", max(tm["deal_cycles"]),
+            "s · 16 kart", round(sum(tm["deal_cycles"][:16]) + tm["prep"], 2), "s · temizlik",
+            tm["cleanup_total"], "s",
+        )
+        for c in data["checks"]:
+            print("  ", "✓" if c["ok"] else "✗", c["name"], "·", c["detail"])
+        Path("out/cad", LAYOUTS[layout]).write_text(
+            json.dumps(data, ensure_ascii=False, separators=(",", ":"))
+        )
+
+
 if __name__ == "__main__":
-    data = compose()
-    print(
-        len(data["frames"]), data["meta"]["timing"], data["meta"]["marks"]["half_start"]
-    )
-    print(data["checks"])
-    Path("out/cad/integrated.json").write_text(
-        json.dumps(data, ensure_ascii=False, separators=(",", ":"))
-    )
+    main()

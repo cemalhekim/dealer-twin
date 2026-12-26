@@ -65,11 +65,13 @@ const P = (x, y, z) => new THREE.Vector3(x, z, -y);
 const ROUND = META.marks;
 const CARD_LABEL = ROUND.labels;
 const HOLE = 15;
+const SLIDE = META.layout === "slide";
+const DETAIL = [ROUND.half_start - 0.001, ROUND.half_start + (SLIDE ? 0.75 : 1.0)];
 const printedCards = [];
 
 const table = buildTable(META);
 world.add(table);
-const lane=META.slider && station(world,META.origin,true);
+const lane=META.slider && station(world,META.origin,true,META);
 
 // ------------------------------------------------------------------ physics geoms -> meshes
 const MAT = {};
@@ -317,7 +319,7 @@ function presentCards(t) {
     if (lane) {
       // The cage turns only the hole card. Pickup never changes the print.
       const hidden = live && i === HOLE;
-      const visibleFrom = hidden ? ROUND.feed[i].lift / fps : ROUND.stage[i];
+      const visibleFrom = hidden ? (SLIDE ? ROUND.push[i] : ROUND.feed[i].lift) / META.fps : SLIDE ? (ROUND.load[i] + 1) / META.fps : ROUND.stage[i];
       mesh.visible = t >= visibleFrom;
       mesh.material[0] = hidden && t < ROUND.turn ? backMat : faceMat;
       continue;
@@ -379,7 +381,7 @@ label(bodies.scoop, "Alt besleme silindiri", [-0.054, 0.06, -0.02], "", "feeder"
 label(bodies.presser, "Baskı plakası", [0, -0.06, 0.01], "", "presser");
 label(bodies.trapdoor, "Servo alt kapak", [-0.04, 0, -0.02], "accent", "gate");
 label(bodies.scoop, "Oturak + arka duvar", [-0.02, 0.06, -0.01], "", "seat");
-if(lane)label(bodies.slider,"Asansör", [0,0,.013],"accent","shoe");
+if(lane)label(bodies.slider,SLIDE?"Mekik":"Asansör", [0,0,.013],"accent","shoe");
 else label(bodies.magazine, "Sabit hazne · 416 kart", [0, -0.065, 0.105], "", "shoe");
 label(world, "Atık kutusu", [...META.bin.pos, 0.1], "", "bin");
 label(bodies.c16, "Kapalı kart", [0, -0.05, 0.005], "card", "hole");
@@ -432,10 +434,11 @@ function applyTime(t) {
   const c = u < 0.5 ? fa.c : fb.c;
   const tool = bodies.tool.position;
   if(lane){
-    lane.slider.position.copy(bodies.slider.position).sub(lane.cell.position).multiplyScalar(1000);
-    lane.update(t, ROUND, HOLE, bodies);
+    lane.slider.position.copy(bodies.slider.position).sub(lane.cell.position).multiplyScalar(1000)
+      .applyAxisAngle(new THREE.Vector3(0,0,1),-(META.station_yaw||0));
+    lane.update(t, ROUND, HOLE, bodies, c);
     const cutaway = !live && (sectionMode || (autoCam && camMode==="steps" &&
-      t>=ROUND.half_start-.001 && t<ROUND.half_start+1.12));
+      t>=DETAIL[0] && t<DETAIL[1]));
     table.userData.section(cutaway);
     lane.rim.visible = !cutaway;
   }
@@ -614,7 +617,7 @@ addEventListener("keydown", (e) => {
 // ------------------------------------------------------------------ camera
 // views in physics coordinates: [camera position, look-at]
 const VIEWS = {
-  kesit: [[-.21,.63,.115],[-.10,.15,-.085]],
+  kesit: SLIDE ? [[.50,.30,.17],[0,.15,-.045]] : [[-.21,.76,.115],[-.10,.28,-.085]],
   genel: [
     [1.14, 1.88, 1.3],
     [0, 0.32, 0.17],
@@ -658,7 +661,7 @@ const SHOTS = [
 ];
 if(lane){
   SHOTS[3]={at:[.08,.42,.048],off:[.32,-.38,.22]};
-  SHOTS[11]={at:[0,.15,.10],off:[-.23,.88,.51]};
+  SHOTS[11]={at:[0,.28,.10],off:[-.23,.88,.51]};
 }
 let camMode = "steps";
 const LIP = META.section.floor[0].map((v) => v / 1000); // lip in the scoop frame (x, z)
@@ -808,10 +811,10 @@ function updateCamera(k, dt) {
     }
     const wide = k === 0 && camMode === "steps";
     if(lane && camMode==="steps" && (k===0 || k===1)){
-      const detail=t>=ROUND.half_start-.001 && t<ROUND.half_start+1.12;
+      const detail=t>=DETAIL[0] && t<DETAIL[1];
       if(detail){
-        camGoal.look.copy(P(-.1,.15,-.085));
-        camGoal.pos.copy(camGoal.look).add(P(-.125,.48,.21));
+        camGoal.look.copy(P(...VIEWS.kesit[1]));
+        camGoal.pos.copy(P(...VIEWS.kesit[0]));
       }else{
         camGoal.look.copy(P(0,.17,.13));
         camGoal.pos.copy(P(.20,1.63,1.60));

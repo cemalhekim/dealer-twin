@@ -1,12 +1,12 @@
 # dealer-twin
 
-[SCARA seçimi · 20 varyant ve hız karşılaştırması](engineering/scara.md)
+> **Yalnızca simülasyon.** ASTRA 04 süreleri gerçek donanımda doğrulanmadı. [Sınırlar](engineering/astra-04.md#sınırlar).
 
-[ASTRA 03 · Merkezî besleme ve test raporu](engineering/central-feed.md) · [Kart süreleri](engineering/deal-sweep.csv)
+**[ASTRA 04 · Güncel tasarım ve karşılaştırma](engineering/astra-04.md)** · [SCARA seçimi](engineering/scara.md) · [Kart süreleri](engineering/deal-sweep.csv) · [Parça listesi](engineering/bom-astra04.psv)
 
-**[Güncel proje devri ve deney sonuçları](handoff.md)** · [ASTRA 03 · Merkezî besleme](out/exports/ASTRA-Blackjack.html) · [F3 referans paketi](out/exports/ASTRA-EOAT.zip)
+[Proje devri](handoff.md) · [Oynatıcı 04-S](out/exports/ASTRA-Blackjack.html) · [Oynatıcı 04-L](out/exports/ASTRA-Blackjack-lift.html) · [F3 referans paketi](out/exports/ASTRA-EOAT.zip) · [ASTRA 03](engineering/central-feed.md)
 
-The default table replay now includes an under-table roller cage and vacuum elevator, a vacuum-only pick head and the hinged scoop. Run `cd gripper3d && npm ci && npm run build && npm test` with the project Python environment installed. This regenerates the combined timeline using the recorded cleanup in `out/cad/replay.json`. [Integration notes](engineering/central-feed.md) describe the contact trials and kinematic transfers. The timing tables below cover older designs. The F3 CAD package still describes the former gripper.
+The default replay is ASTRA 04-S: Stäubli TS2-80, twin-pawl shuttle and a closed turning cassette. ASTRA 04-L keeps the under-table cassette and elevator. Run `python -m physics.integrated && cd gripper3d && npm ci && npm run build && npm test` with the project Python environment installed. Both reuse the recorded cleanup in `out/cad/replay.json`. The timing tables below cover older designs. The F3 CAD package still describes the former gripper.
 
 Digital twin of an automated 7-spot live Blackjack dealer, for the ARRISE LIVE Automated Dealer Challenge. The Monte Carlo model in `twin/` uses the following baseline. The [3D MuJoCo replay](#3d-gripper-design--physics-gripper3d-physics) below uses a separate single-cup design.
 

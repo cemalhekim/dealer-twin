@@ -1,5 +1,7 @@
 # ASTRA 03 · Merkezî besleme ve süre doğrulaması
 
+Önceki sürüm. Güncel tasarım [ASTRA 04](astra-04.md). Buradaki süreler Epson için 100 m/s² uç ivmesi varsayar. Katalog çevriminden çıkan 52 m/s² ile en uzun aralık 710 ms olur.
+
 26 Aralık 2026 · Epson GX10-C854S · 7 oyuncu · 19 kart
 
 **Nominal simülasyonda 19 kartın tamamı 650 ms altında kaldı.** İlk kartın beslemesi dahil 16 kartın dağıtımı 14,91 saniyeden 9,78 saniyeye indi. Kazanç 5,13 saniye (%34,4). En uzun aralık 630 ms. Bu deney, planlanan hareketlerle elde edilen süreyi gösterir. Gerçek motor, valf ve kartlarla çevrim ölçümü yapılmadı.

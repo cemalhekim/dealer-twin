@@ -3,9 +3,10 @@
 import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { Box3, Group, Vector3 } from "three";
-import { assembly, scara, GX } from "./src/hardware.js";
+import { assembly, scara, ARM } from "./src/hardware.js";
 
-const { frames, meta } = JSON.parse(readFileSync(new URL(process.argv.includes("--reference")?"./data/scenario.json":"../out/cad/integrated.json", import.meta.url)));
+const file = process.argv.includes("--lift") ? "integrated-lift.json" : "integrated.json";
+const { frames, meta } = JSON.parse(readFileSync(new URL("../out/cad/" + file, import.meta.url)));
 assert(frames.length > 0);
 const b = { world: new Group() };
 for (const key of meta.tracked) {
@@ -22,8 +23,14 @@ const bin = new Box3(new Vector3(.385,-.045,0), new Vector3(.515,.115,.08));
 const partBox = new Box3();
 const overlaps = new Set();
 let minScoopZ = Infinity;
-const limits = [152, 152.5, GX.stroke * 1000, 360];
+// TS2-80: J1 ±180°, J2 ±155°, J4 ±500° about a flange zero set at commissioning.
+const limits = [180, 155, ARM.stroke * 1000, 500];
 const peaks = [0, 0, 0, 0];
+// Feeder hood behind the pocket, world frame (feed direction +Y).
+const hood = meta.layout === "slide" && new Box3(
+  new Vector3(meta.origin[0] - .038, meta.origin[1] - .232, 0),
+  new Vector3(meta.origin[0] + .038, meta.origin[1] - .0445, .038));
+let hoodGap = Infinity;
 let wrist = 0,
   reach = 0;
 const wrap = (x) => Math.atan2(Math.sin(x), Math.cos(x));
@@ -52,20 +59,26 @@ for (const { b: poses, t } of frames) {
         if(bin.intersectsBox(partBox)) overlaps.add(t);
       });
     }
-    const [x,y,z] = meta.origin;
-    if (scoopBox.max.x >= x - .191 && scoopBox.min.x <= x + .121 &&
-        scoopBox.max.y >= y - .035 && scoopBox.min.y <= y + .035) {
-      assert(scoopBox.min.z > z + (meta.central ? .001 : .095), `Check scoop vs wall at ${t}s`);
-    }
   }
-  aligned("elbow", pt(obj("upperArm"), GX.first, 0, 0.1045), pt(obj("forearm")), t);
-  aligned("wrist", pt(obj("forearm"), GX.second), pt(obj("quill"), 0, 0, 0.516 - b.tool.position.z), t);
+  if (hood) for (const key of ["tool", "pad", "scoop", "roller", "feeder", "guide", "trapdoor"]) {
+    // Everything on the wrist stays above the fixed hood at all times.
+    b[key].traverse(g => {
+      if (!g.isMesh) return;
+      partBox.setFromObject(g, true);
+      if (partBox.max.x < hood.min.x || partBox.min.x > hood.max.x ||
+          partBox.max.y < hood.min.y || partBox.min.y > hood.max.y) return;
+      hoodGap = Math.min(hoodGap, partBox.min.z - hood.max.z);
+      assert(partBox.min.z > hood.max.z, `${key} hits the feeder hood at ${t}s`);
+    });
+  }
+  aligned("elbow", pt(obj("upperArm"), ARM.first, 0, 0.1045), pt(obj("forearm")), t);
+  aligned("wrist", pt(obj("forearm"), ARM.second), pt(obj("quill"), 0, 0, 0.516 - b.tool.position.z), t);
   const shoulder = obj("upperArm").rotation.z,
     forearm = obj("forearm").rotation.z;
   const yaw = 2 * Math.atan2(b.tool.quaternion.z, b.tool.quaternion.w);
   // Tool is clocked 225 degrees on the shaft. Unwrap the wrist through the sweep.
   wrist += wrap(yaw - forearm + 1.25 * Math.PI - wrist);
-  const j3 = GX.zHome - b.tool.position.z - 0.031;
+  const j3 = ARM.zHome - b.tool.position.z - 0.031;
   assert(j3 >= 0);
   const deg = 180 / Math.PI;
   const axes = [wrap(shoulder - Math.PI / 2) * deg, wrap(forearm - shoulder) * deg, j3 * 1000, wrist * deg];
@@ -73,7 +86,7 @@ for (const { b: poses, t } of frames) {
     peaks[i] = Math.max(peaks[i], Math.abs(v));
     assert(Math.abs(v) <= limits[i], `J${i + 1} out of range at ${t}s: ${v}`);
   });
-  reach = Math.max(reach, Math.hypot(b.tool.position.x, b.tool.position.y - GX.baseY));
+  reach = Math.max(reach, Math.hypot(b.tool.position.x, b.tool.position.y - ARM.baseY));
   aligned("flange", pt(obj("quill"), 0, 0, 0.031), pt(b.tool, 0, 0, 0.031), t);
   aligned("pad", pt(obj("padRam"), 0, 0, -0.0005), pt(b.pad), t);
   aligned(
@@ -92,8 +105,9 @@ for (const { b: poses, t } of frames) {
   }
 }
 console.log(frames.length, "poses checked. Maximum axis offsets (mm)", maxima);
-console.log("GX10-C854S maximum reach (mm)", reach * 1000, "axis peaks (deg,deg,mm,deg)", peaks);
+console.log(meta.robot + " maximum reach (mm)", reach * 1000, "axis peaks (deg,deg,mm,deg)", peaks);
 
 if (meta.slider) console.log("Minimum scoop height during deal (mm)", minScoopZ * 1000);
 
+if (hood) console.log("Minimum tool clearance over the feeder hood (mm)", hoodGap * 1000);
 assert(!overlaps.size, `Bin interference at ${[...overlaps][0]}s`);

@@ -1,238 +1,155 @@
 import unittest
 
-from physics.integrated import compose
+import numpy as np
+
+from physics import cassette_feed as cf
+from physics.integrated import CLOCK, LAYOUTS, O, compose
+from physics.joint_path import BASE_Y, CATALOGUE, LIMITS, NOMINAL, REACH, joints
 from physics.round_plan import HOLE
 
 
-class IntegratedTable(unittest.TestCase):
+class Cell:
+    """Requirements shared by both feeder layouts."""
+
+    layout = None
+
     @classmethod
     def setUpClass(cls):
-        cls.data = compose()
+        cls.data = compose(layout=cls.layout)
+        cls.m = cls.data["meta"]
+        cls.frames = cls.data["frames"]
+        cls.idx = {k: i for i, k in enumerate(cls.m["tracked"])}
+        cls.poses = np.array([f["b"] for f in cls.frames])
 
-    def test_only_new_gripper_and_slider(self):
-        names = self.data["meta"]["tracked"]
-        self.assertTrue({"tool", "pad", "scoop", "slider", "trapdoor"}.issubset(names))
-        self.assertFalse(
-            {
-                "rotor",
-                "feed",
-                "finger_up",
-                "finger_down",
-                "magazine",
-                "follower",
-            }.intersection(names)
-        )
-        self.assertTrue(
-            all(
-                not {"flip", "clamp", "feed"}.intersection(f["c"])
-                for f in self.data["frames"]
-            )
-        )
+    def ticks(self, key):
+        v = self.m["release"] if key == "release" else self.m["marks"][key]
+        return [round(100 * t) for t in v]
 
-    def test_deal_and_reveal(self):
-        m = self.data["meta"]
-        r = m["marks"]
-        self.assertEqual(len(m["release"]), 19)
-        self.assertEqual(len(r["stage"]), 19)
-        self.assertTrue(
-            all(
-                start < pick < end
-                for start, pick, end in zip(r["stage"], r["picks"], m["release"])
-            )
-        )
-        self.assertLess(r["picks"][14], r["picks"][15])
-        self.assertLess(m["release"][17], r["turn"])
-        self.assertLess(r["turn"], m["release"][18])
-
-        def at(t):
-            return self.data["frames"][round(t * 100) - 1]
-
-        self.assertLess(at(r["picks"][HOLE])["c"]["normal"], -0.99)
-        self.assertLess(at(m["release"][HOLE])["c"]["normal"], -0.99)
-        self.assertGreater(at(r["reveal"])["c"]["normal"], 0.99)
-        self.assertTrue(self.data["checks"][1]["ok"])
-        self.assertTrue(at(r["turn"])["c"]["vacuum"])
-        self.assertTrue(any(f["c"]["gate"] > 1 for f in self.data["frames"]))
-
-    def test_overhead_pickup(self):
-        meta = self.data["meta"]
-        frames = self.data["frames"]
-        index = meta["tracked"].index("pad")
-        for i, t in enumerate(meta["marks"]["picks"]):
-            end = round(t * 100)
-            descent = [f["b"][index] for f in frames[end - 9 : end]]
-            self.assertTrue(all(p[:2] == descent[-1][:2] for p in descent))
-            self.assertAlmostEqual(descent[0][2] - descent[-1][2], 0.030)
-            self.assertFalse(frames[end - 3]["c"]["vacuum"])
-            self.assertTrue(all(f["c"]["vacuum"] for f in frames[end - 2 : end]))
-            lift = frames[end : end + 6]
-            card = meta["tracked"].index(meta["cards"][i])
-            self.assertAlmostEqual(lift[-1]["b"][card][2], 0.03015)
-            self.assertTrue(all(f["b"][index][:2] == descent[-1][:2] for f in lift))
-            for f in frames[end - 2 : round(meta["release"][i] * 100)]:
-                import numpy as np
-
-                gap = np.array(f["b"][index][:3]) - f["b"][card][:3]
-                np.testing.assert_allclose(gap, [0, 0, 0.00415], atol=2e-6)
-
-    def test_direct_joint_transfers(self):
-        import numpy as np
-
-        from physics.integrated import HOME
-        from physics.joint_path import joints
-
-        m = self.data["meta"]
-        frames = self.data["frames"]
-        tool = m["tracked"].index("tool")
-        for i, (pick, release) in enumerate(zip(m["marks"]["picks"], m["release"])):
-            start = round(pick * 100) + 6
-            end = round(release * 100)
-            card = m["tracked"].index(m["cards"][i])
-            home = next(
-                j
-                for j in range(end, end + 50)
-                if np.linalg.norm(frames[j]["b"][tool][:2] - HOME[:2]) < 1e-6
-            )
-            for poses in (frames[start - 1 : end], frames[end - 1 : home + 1]):
-                q = np.array([joints(f["b"][tool]) for f in poses])
-                moving = np.linalg.norm(np.diff(q, axis=0), axis=1) > 1e-6
-                steps = np.flatnonzero(moving)
-                self.assertGreater(len(steps), 20)
-                self.assertTrue(np.all(np.diff(steps) == 1))
-                path = q[steps[0] : steps[-1] + 2]
-                delta = path[-1] - path[0]
-                phase = (path - path[0]) @ delta / (delta @ delta)
-                self.assertTrue(np.all(np.diff(phase) > 0), (i, phase))
-                np.testing.assert_allclose(
-                    path, path[0] + np.outer(phase, delta), atol=2e-6
-                )
-            # 55 mm encloses a horizontal 88 x 63 mm card at every yaw.
-            for f in frames[start - 1 : end]:
-                x, y, z = np.array(f["b"][card][:3]) - m["origin"]
-                if abs(x) <= 0.101 and abs(y) <= 0.089:
-                    self.assertGreater(z, 0.029)
-
-    def test_motion_envelope_and_pipeline(self):
-        import numpy as np
-
-        from physics.joint_path import NOMINAL
-
-        m = self.data["meta"]
-        tm = m["timing"]
-        self.assertTrue(tm["motion"]["speed_ok"])
-        self.assertTrue(np.all(np.array(tm["motion"]["accel"][:3]) <= NOMINAL))
-        self.assertTrue(all(check["ok"] for check in self.data["checks"]))
-        self.assertLess(sum(tm["deal_cycles"][:16]), 10.4)
-        self.assertLess(max(tm["deal_cycles"]), 0.65)
-        r = m["marks"]
+    def test_targets(self):
+        tm = self.m["timing"]
         self.assertEqual(len(tm["deal_cycles"]), 19)
-        self.assertEqual(
-            r["requests"][:2], [e["t"] for e in r["decisions"] if e["draw"] is not None]
-        )
-        self.assertEqual(r["requests"][-1], r["reveal"])
-        for i, t in enumerate([r["deal_start"]] + m["release"][:15] + r["requests"]):
-            self.assertAlmostEqual(tm["deal_cycles"][i], m["release"][i] - t)
-            if i == 0 or i >= 16:
-                self.assertEqual(r["stage"][i], t)
-                self.assertAlmostEqual(r["feed"][i]["ready"] / 100 - t, 0.25)
+        self.assertLess(max(tm["deal_cycles"]), 0.60)
+        self.assertLess(sum(tm["deal_cycles"][:16]) + tm["prep"], 8.0)
+        self.assertLess(tm["cleanup_total"], 5.0)
+        self.assertTrue(all(c["ok"] for c in self.data["checks"]), self.data["checks"])
         self.assertEqual(tm["loads"]["bin_count"], 19)
-        self.assertLess(np.ptp([f["c"]["pad"] for f in self.data["frames"]]), 0.0508)
+        # Intervals are recomputed from vacuum release in the recording itself.
+        vac = np.array([f["c"]["vacuum"] for f in self.frames])
+        for t in self.ticks("release"):
+            self.assertEqual((vac[t - 2], vac[t - 1]), (1, 0))
+        r = self.m["marks"]
+        begin = [r["deal_start"], *self.m["release"][:15], *r["requests"]]
+        for t0, t1, v in zip(begin, self.m["release"], tm["deal_cycles"]):
+            self.assertAlmostEqual(t1 - t0, v)
+
+    def test_joint_limits(self):
+        motion = self.m["timing"]["motion"]
+        self.assertTrue(np.all(np.array(motion["deal_speed"]) <= LIMITS * 1.001))
+        self.assertTrue(np.all(np.array(motion["full_speed"]) <= CATALOGUE))
+        self.assertLessEqual(motion["tcp_accel"], NOMINAL[0])
+        self.assertLess(motion["radius"][1], REACH)
+        self.assertLess(motion["j4_span_deg"], 1000)
+        self.assertLess(motion["z_span"], 0.4)
+
+    def test_transfers_follow_one_joint_phase(self):
+        tool = self.poses[:, self.idx["tool"]]
+        for start, end, _, _ in self.m["marks"]["legs"]:
+            q = np.array([joints(p) for p in tool[start - 1 : end]])
+            delta = q[-1] - q[0]
+            phase = (q - q[0]) @ delta / (delta @ delta)
+            self.assertTrue(np.all(np.diff(phase) > 0))
+            np.testing.assert_allclose(q, q[0] + np.outer(phase, delta), atol=2e-6)
+
+    def test_card_is_at_rest_under_the_cup_and_clears_the_pocket(self):
+        contact, picks, release = map(self.ticks, ("contact", "picks", "release"))
+        for i, name in enumerate(self.m["cards"]):
+            card, pad = self.poses[:, self.idx[name]], self.poses[:, self.idx["pad"]]
+            a, p, r = contact[i], picks[i], release[i]
+            self.assertGreater(a, round(100 * self.m["marks"]["ready"][i]))
+            self.assertEqual(p - a, 2)
+            self.assertLess(np.linalg.norm(card[a - 1, :2] - O[:2]), 0.001)
+            np.testing.assert_allclose(card[a - 1 : p], card[[a - 1]].repeat(p - a + 1, 0), atol=1e-6)
+            np.testing.assert_allclose(pad[a - 1 : p, :2], O[:2].reshape(1, 2).repeat(p - a + 1, 0), atol=1e-6)
+            # Cup stays fixed on the card until release.
+            gap = np.linalg.norm(pad[p - 1 : r - 1, :3] - card[p - 1 : r - 1, :3], axis=1)
+            self.assertLess(np.ptp(gap), 2e-5)
+            # Card is above every pocket rim (2.5 mm) before it shifts 0.5 mm.
+            moved = np.linalg.norm(card[p - 1 : r, :2] - card[p - 1, :2], axis=1)
+            near = (moved > 0.0005) & (moved < 0.110)
+            self.assertGreater(card[p - 1 : r, 2][near].min(), 0.004)
+            # The landing cup is over the pocket by the time it is below 5 mm.
+            low = pad[a - 8 : a, 2] < 0.009
+            self.assertLess(np.abs(pad[a - 8 : a, :2][low] - O[:2]).max(initial=0), 0.010)
+
+    def test_hole_card(self):
+        n = np.array([f["c"]["normal"] for f in self.frames])
+        picks, release = self.ticks("picks"), self.ticks("release")
+        self.assertTrue(np.all(n[self.ticks("contact")[HOLE] - 1 : release[HOLE]] < -0.99))
+        self.assertGreater(n[round(100 * self.m["marks"]["reveal"]) - 1], 0.99)
+        self.assertLess(picks[HOLE - 1], picks[HOLE])
+
+    def test_no_card_is_separated_from_the_order(self):
+        s = self.m["marks"]["stage"]
+        self.assertEqual(s, sorted(s))
+        self.assertEqual(s[16:], self.m["marks"]["requests"])
+
+    def test_loop_is_closed(self):
+        for k in ("tool", "pad", "scoop", "slider", "trapdoor"):
+            a, b = self.poses[0, self.idx[k]], self.poses[-1, self.idx[k]]
+            np.testing.assert_allclose(a[:3], b[:3], atol=5e-5)
+            self.assertAlmostEqual(abs(a[3:] @ b[3:]), 1, places=4)
+        jump = np.linalg.norm(np.diff(self.poses[:, self.idx["tool"], :3], axis=0), axis=1)
+        self.assertLess(jump.max(), 0.08)
+
+    def test_margin(self):
+        slow = compose(layout=self.layout, acc=0.6 * np.array(NOMINAL))
+        self.assertLess(max(slow["meta"]["timing"]["deal_cycles"]), 0.65)
+        late = compose(layout=self.layout, seal_ticks=5, release_ticks=3)
+        self.assertLess(max(late["meta"]["timing"]["deal_cycles"]), 0.65)
+        bad = compose(layout=self.layout, acc=0.4 * np.array(NOMINAL))
+        self.assertFalse(next(c for c in bad["checks"] if "650" in c["name"])["ok"])
+
+
+class Slide(Cell, unittest.TestCase):
+    layout = "slide"
+
+    def test_shuttle_and_cassette_interlocks(self):
+        r = self.m["marks"]
+        picks, contact = self.ticks("picks"), self.ticks("contact")
+        cycle = cf.PUSH + cf.RETRACT
+        strokes = [r["load"][0], *r["push"]]
+        self.assertTrue(np.all(np.diff(strokes) >= cycle))
+        for i, start in enumerate(r["push"]):
+            self.assertGreaterEqual(contact[i], start + cf.PUSH + cf.SETTLE)
+            if i:
+                self.assertGreaterEqual(start, picks[i - 1] + cf.CLEAR)
+        # Pawls are home before the cassette turns and wait until it stops.
+        turn = round(100 * r["half_start"])
+        self.assertGreaterEqual(turn, r["load"][HOLE] + cycle)
+        self.assertGreaterEqual(r["push"][HOLE], turn + cf.TURN)
+        shuttle = np.array([f["c"]["slide"] for f in self.frames])
+        self.assertLess(np.abs(shuttle[turn : turn + cf.TURN]).max(), 1e-9)
+
+
+class Lift(Cell, unittest.TestCase):
+    layout = "lift"
 
     def test_cage_and_lift_interlocks(self):
-        import numpy as np
+        feed = self.m["marks"]["feed"]
+        picks = self.ticks("picks")
+        self.assertEqual([i for i, j in enumerate(feed) if j["flip"]], [HOLE])
+        for i in range(1, 16):
+            self.assertGreaterEqual(feed[i]["start"], feed[i - 1]["lift"])
+            self.assertGreaterEqual(feed[i]["depart"], picks[i - 1] + 12)
 
-        m = self.data["meta"]
-        r = m["marks"]
-        frames = self.data["frames"]
-        self.assertEqual([i for i, j in enumerate(r["feed"]) if j["flip"]], [HOLE])
-        for i, job in enumerate(r["feed"]):
-            idx = m["tracked"].index(m["cards"][i])
-            stop = round(100 * r["picks"][i])
-            if 0 < i < 16:
-                self.assertGreaterEqual(job["start"], r["feed"][i - 1]["lift"])
-                self.assertGreaterEqual(
-                    job["depart"], round(100 * r["picks"][i - 1]) + 12
-                )
-                self.assertLess(job["start"] / 100, m["release"][i - 1])
-            for t in range(job["start"], stop + 1):
-                f = frames[t - 1]
-                pos = np.array(f["b"][idx][:3]) - m["origin"]
-                if t >= job["lift"]:
-                    np.testing.assert_allclose(
-                        pos, [0, 0, f["b"][-1][2] + 0.00015], atol=1e-6
-                    )
-                if i == HOLE and job["center"] <= t <= job["depart"]:
-                    np.testing.assert_allclose(pos, [-0.1, 0, -0.08185], atol=1e-6)
-            self.assertGreaterEqual(stop - job["ready"], 8)
-            self.assertAlmostEqual(frames[stop - 1]["c"]["slide"], 0.082)
-        job = r["feed"][HOLE]
-        self.assertGreater(frames[job["center"] - 1]["c"]["normal"], 0.99)
-        self.assertLess(frames[job["depart"] - 1]["c"]["normal"], -0.99)
-        self.assertAlmostEqual(frames[job["center"] + 9]["c"]["normal"], 0)
 
-    def test_timing_matches_vacuum_and_frame_clock(self):
-        data = self.data
-        m = data["meta"]
-        frames = data["frames"]
-        for i, f in enumerate(frames, 1):
-            self.assertAlmostEqual(f["t"], i / m["fps"])
-        for t in m["release"]:
-            i = round(t * m["fps"]) - 1
-            self.assertEqual(frames[i - 1]["c"]["vacuum"], 1)
-            self.assertEqual(frames[i]["c"]["vacuum"], 0)
+class Layout(unittest.TestCase):
+    def test_constants(self):
+        self.assertEqual(set(LAYOUTS), {"slide", "lift"})
+        self.assertAlmostEqual(CLOCK, -np.pi / 2)
+        # Feeder hood starts in front of the 200 mm robot base plate.
+        self.assertGreater(O[1] - 0.232, BASE_Y + 0.100)
 
-    def test_sensitivity_and_deadline_failure(self):
-        import numpy as np
 
-        from physics.joint_path import NOMINAL
-
-        slow = compose(acc=0.5 * np.array(NOMINAL))
-        self.assertGreater(max(slow["meta"]["timing"]["deal_cycles"]), 0.65)
-        delayed = compose(seal_ticks=4)
-        self.assertAlmostEqual(delayed["meta"]["timing"]["deal_cycles"][0], 0.65)
-        self.assertFalse(next(c for c in delayed["checks"] if "650" in c["name"])["ok"])
-
-    def test_card_clears_cage_and_table(self):
-        import mujoco as mj
-        import numpy as np
-
-        from physics.slider import CORNERS
-
-        m = self.data["meta"]
-        r = m["marks"]
-        frames = self.data["frames"]
-        for i, job in enumerate(r["feed"]):
-            idx = m["tracked"].index(m["cards"][i])
-            for t in range(job["start"], job["ready"] + 1):
-                p = np.array(frames[t - 1]["b"][idx])
-                rot = np.empty(9)
-                mj.mju_quat2Mat(rot, p[3:])
-                corners = (
-                    CORNERS[:, [1, 0, 2]] @ rot.reshape(3, 3).T / 1000
-                    + p[:3]
-                    - m["origin"]
-                )
-                if t <= job["lift"]:
-                    self.assertLess(corners[:, 2].max(), -0.030)
-                else:
-                    self.assertLess(abs(corners[:, 0]).max(), 0.046)
-                    self.assertLess(abs(corners[:, 1]).max(), 0.034)
-            # No extra cards fed ahead of an unscheduled request.
-            if i >= 16:
-                self.assertEqual(job["start"], round(100 * r["requests"][i - 16]))
-                self.assertAlmostEqual(frames[job["start"] - 1]["c"]["slide"], 0)
-
-    def test_cleanup_and_standby(self):
-        import numpy as np
-
-        m = self.data["meta"]
-        frames = self.data["frames"]
-        for name in ("tool", "pad", "scoop", "slider", "trapdoor"):
-            idx = m["tracked"].index(name)
-            first, last = (np.array(f["b"][idx]) for f in (frames[0], frames[-1]))
-            np.testing.assert_allclose(first[:3], last[:3], atol=0.00005)
-            self.assertAlmostEqual(abs(first[3:] @ last[3:]), 1, places=4)
-        for f in frames[
-            round(m["marks"]["cleanup_start"] * 100) : round(m["marks"]["dump"] * 100)
-        ]:
-            self.assertAlmostEqual(f["c"]["slide"], 0.082)
+if __name__ == "__main__":
+    unittest.main()

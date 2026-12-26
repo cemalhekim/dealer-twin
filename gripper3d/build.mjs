@@ -3,8 +3,9 @@ import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 
 const bundle = readFileSync("dist/bundle.js", "utf8");
 const passive = process.argv.includes("--passive");
+const lift = process.argv.includes("--lift");
 const integrated = !passive && !process.argv.includes("--reference");
-const data = readFileSync(integrated ? "../out/cad/integrated.json" : passive ? "../out/cad/replay.json" : "data/scenario.json", "utf8");
+const data = readFileSync(integrated ? (lift ? "../out/cad/integrated-lift.json" : "../out/cad/integrated.json") : passive ? "../out/cad/replay.json" : "data/scenario.json", "utf8");
 const S = JSON.parse(data);
 
 // side section of the scoop in the scoop (hinge) frame, mm, straight from the simulated model
@@ -51,10 +52,10 @@ ${row("Temizlik + boşaltma", fmt(`${tm.cleanup_total.toFixed(2)} s`, tm.cleanup
 
 const opening = cyc.slice(0,16).reduce((a,b)=>a+b,0);
 const cycleReport = integrated ? `<h2>Kart süreleri</h2>
-<p>İlk 16 kart hazır başlangıçla <b>${(opening-tm.prep).toFixed(2)} s</b>, ilk besleme dahil <b>${opening.toFixed(2)} s</b>. Hedef 10,40 s.</p>
+<p>İlk 16 kart <b>${opening.toFixed(2)} s</b>${tm.prep ? `, kasete ilk yükleme dahil <b>${(opening+tm.prep).toFixed(2)} s</b>` : ""}. Hedef 10,40 s.</p>
 <table class="tm"><tr><th>Kart</th><th>Süre</th><th>Hedef</th><th></th></tr>
-${cyc.map((v,i)=>row((i+1)+(i===0?" · ilk besleme":i===14?" · paralel":i===15?" · kapalı":i>15?" · talep":""),fmt(Math.round(v*1000)+" ms",v<.65),"&lt; 650 ms")).join("")}
-</table><p>İlk kart ve ek kartlara 250 ms besleme dahil. Vakum 20 ms, bırakma 10 ms. İlave 20 ms gecikme ilk kartı 650 ms sınırına taşır. 2–16 için ardışık bırakma aralıkları kullanılır. İvme varsayımları XY 100 m/s², Z 30 m/s² ve J4 22.000°/s². Kontrolcü ve yük altında doğrulanmadı.</p>` : "";
+${cyc.map((v,i)=>row((i+1)+(i===0?" · ilk komut":i===15?" · kapalı":i>15?" · talep":""),fmt(Math.round(v*1000)+" ms",v<.65),"&lt; 650 ms")).join("")}
+</table><p>2–16 için ardışık bırakma aralıkları, diğerleri için komuttan bırakmaya geçen süre kullanılır. ${lift ? "İlk ve ek kartlara hazneden 250 ms besleme dahil." : "Sıradaki kart kapalı kasette bekler. Komut geldiğinde 130 ms'de yuvaya geçer."} Vakum 20 ms, bırakma 10 ms. Eksen hızları kataloğun en çok %90'ı. Uç ivmesi 84 m/s², katalogdaki 0,30 s çevrimden hesaplandı. Kontrolcü ve yük altında doğrulanmadı.</p>` : "";
 
 const ui=readFileSync("src/viewer.css","utf8");
 const passed=S.checks.filter(c=>c.ok).length;
@@ -130,21 +131,23 @@ ${ui}
 </body></html>`;
 
 if(integrated){
-  html=html.replace(/<title>.*?<\/title>/,"<title>ASTRA 03 · Merkezî besleme</title>")
-    .replace("Robotik krupiye · Epson GX10-C854S","Merkezî besleme · Epson GX10-C854S")
+  const name = lift ? "ASTRA 04-L · Asansörlü besleme" : "ASTRA 04-S · Mekik besleme";
+  html=html.replace(/<title>.*?<\/title>/,`<title>${name}</title>`)
+    .replace("Robotik krupiye · Epson GX10-C854S",`${name} · Stäubli TS2-80`)
     .replace("Fizik raporu","Deney raporu")
     .replace("Fizik doğrulaması","Kontroller")
     .replace('value="0.25" selected','value="0.25"').replace('value="1">1×','value="1" selected>1×')
-    .replace('Ped stroku','Uç mesafesi').replace('Besleme<b','Asansör<b').replace('Çevirme<b','16. kart<b')
+    .replace('Ped stroku','Uç mesafesi').replace('Besleme<b',lift?'Asansör<b':'Mekik<b').replace('Çevirme<b','16. kart<b')
     .replace('<div>Parmaklar<b id="i-clamp"></b></div>','')
     .replace(/<tr><td>Vakum pedi[\s\S]*?(?=<tr><td>Faraş<)/,`<tr><td>Robot ucu</td><td>Tek Ø25 mm vantuz, teleskopik mil ve servo kapaklı faraş</td></tr>
-    <tr><td>Besleme</td><td>Masa altında çift konum, bağımsız 180° kaset ve 82 mm asansör.</td></tr>
+    <tr><td>Robot</td><td>Stäubli TS2-80 · 380 + 420 mm kol, 400 mm Z seçeneği, taban Y = −100 mm.</td></tr>
+    <tr><td>Besleme</td><td>${lift ? "Masa altında çift konum, bağımsız 180° kaset ve 82 mm asansör." : "Çift tırnaklı mekik, besleme ekseninde dönen 160 ms kaset, 38 mm kapalı kutu ve keçe hizasında açık yuva."}</td></tr>
     <tr><td>Açma</td><td>8. kartın açık kenarı kaldırılır. Bindirme 30 mm.</td></tr>`)
     .replace(/<tr><td>Sabit hazne[\s\S]*?<\/table>/,"</table>")
     .replace(/<p class="note">.*?<\/p>/,"<p class=\"note\">Hazırlama ve taşıma komutları masada açma ve önceki süpürme kayıtlarıyla birleştirildi. Kol rotaları, kart tekilleştirme ve teleskopik uzama kinematiktir. Veriler gerçek robot ölçümü değildir.</p>")
     .replace('MuJoCo ·','MuJoCo + IK ·');
   mkdirSync("../out/exports",{recursive:true});
-  writeFileSync("../out/exports/ASTRA-Blackjack.html",html);
+  writeFileSync(lift ? "../out/exports/ASTRA-Blackjack-lift.html" : "../out/exports/ASTRA-Blackjack.html",html);
 }
 if(passive){
  const parts=readFileSync("../out/cad/parts.json","utf8");
@@ -156,7 +159,7 @@ if(passive){
    .replace("parmaklar bırakır","kızak çekilir");
  mkdirSync("../out/exports",{recursive:true});
  writeFileSync("../out/exports/ASTRA-F3-reference.html",page);
-} else {
+} else if(!lift) {
 mkdirSync("dist", { recursive: true });
 writeFileSync("dist/gripper.html", html);
 writeFileSync("dist/player.html", html.replace("<body>", '<body data-camera="player">'));

@@ -135,7 +135,9 @@ function buildTable(META) {
     path.lineTo(x0,y1); path.closePath();
     return path;
   };
-  if(META.central)shape.holes.push(opening(-.046,.116,.046,.184));
+  const [ox,oy] = META.origin || [];
+  const slide = META.layout === "slide";
+  if(META.central)shape.holes.push(slide ? opening(ox-.034,oy-.232,ox+.034,oy+.0465) : opening(ox-.046,oy-.034,ox+.046,oy+.034));
   const felt = new THREE.Mesh(
     new THREE.ExtrudeGeometry(shape, { depth: 0.03, bevelEnabled: false, curveSegments: 96 }),
     new THREE.MeshStandardMaterial({ map: feltTex, roughness: 0.97, bumpMap: feltTex, bumpScale: 0.00012 }),
@@ -145,7 +147,7 @@ function buildTable(META) {
   g.add(felt);
   if(META.central){
     const solid = felt.geometry;
-    shape.holes = [opening(-.272,.056,.076,.50)];
+    shape.holes = [slide ? opening(ox-.036,oy-.245,ox+.30,oy+.06) : opening(ox-.272,oy-.094,ox+.076,oy+.30)];
     const section = new THREE.ExtrudeGeometry(shape, {depth:.03,bevelEnabled:false,curveSegments:96});
     g.userData.section = active => {
       felt.geometry = active ? section : solid;
@@ -252,7 +254,7 @@ function buildTable(META) {
     ctx.fillRect(0, 0, 128, 128);
   });
   for (const [x, y, w, h] of [
-    [0, -0.145, 0.29, 0.25],
+    [0, -0.1, 0.25, 0.25],
     ...(META.central ? [] : [[...META.shoe.pos, 0.158, 0.175]]),
     ...(META.slider ? [] : [[0.45, 0.035, 0.23, 0.25]]),
   ]) {

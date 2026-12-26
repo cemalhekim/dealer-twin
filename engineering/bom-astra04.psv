@@ -1,0 +1,30 @@
+Kod|Düzen|Alt sistem|Adet|Ürün veya gerekli değer|Tedarik|Açık iş
+K1|Ortak|Robot|1|Stäubli TS2-80, 400 mm Z seçeneği, taban montajı (380 + 420 mm)|Üretici teklifi|Sipariş kodunu ve 400 mm Z için J3 yükünü teyit et. Mil eksenindeki toplam atalet ≤ 0,10 kg·m².
+K2|Ortak|Robot|1|Stäubli CS9 kontrolcü|Üretici teklifi|20 ms vakum doğrulaması ve 10 ms bırakma için hızlı giriş ve çıkış, EtherCAT el sıkışması.
+K3|Ortak|Robot|1 set|Taban plakası ve ayak, eksen Y = −100 mm, X = 0|OEM teklif|Taban reaksiyon kuvvetini üreticiden al. Masadan ayrı temel tercih edilir.
+V1|Ortak|Vakum|1|Schmalz SUF 25 SI-55 G1/8 IG • 10.01.01.14136|Katalog|Kartla sızdırmazlık ve iz testi.
+V2|Ortak|Vakum|1|Schmalz SCPMc 07 S01 NC M8-6 NPN • 10.02.02.05749|Katalog|20 ms alma ve 10 ms bırakma ölçülecek.
+V4|Ortak|Vakum|1|SMC ZSE20A|Konfigürasyon|Vantuz yanında bağla. Port ve çıkış seçimi.
+V7|Ortak|Vakum|1 set|SMC ZFC filtre, IRV10 regülatör, KQ2 rakor, Schmalz VSL 4-2 hortum|Konfigürasyon|Hat hacmini kısa tut.
+Z1|Ortak|Vantuz Z|1|H2W NCC20-15-027-1RC, 50,8 mm strok|Katalog|Turda 43,9 mm kullanılıyor. Hareketli kütleyi tart.
+L2|Ortak|Vantuz Z|1|HIWIN MGN7C + MGN7R|Konfigürasyon|Ray boyu ve ön yük.
+E2|Ortak|Vantuz Z|1 takım|Renishaw ATOM DX + RTLF|Konfigürasyon|Referans ve limitler.
+F1|Ortak|Uç gövde|1 set|Bilek, 140 × 80 mm taşıyıcı ve Z flanşı, TS2-80 mil ucuna uyarlanmış|OEM teklif|Eski F1 Epson miline göre çizildi. TS2-80 mil ucu ve hortum geçişine göre yeniden çizilecek.
+S1|Ortak|Süpürge|2|CubeMars AK60-6 KV80 V3.0|Katalog|Süpürge açma ve alt kapak. Kütlesi bilek ataletini belirler.
+S2|Ortak|Süpürge|1 set|Rampa, yanak, baskı, menteşeli taban, miller ve pivotlar|OEM teklif|Mevcut F3 paketindeki toplama bölümü.
+S4|Ortak|Süpürge|3|PU kaplı rulolar, Ø22 × 140 ve Ø12 × 100 / 80|OEM teklif|Sertlik ve iz testi.
+R3|Ortak|Süpürge|3|maxon ECX FLAT 22 S • ECXA22SZF50E6ILACO1Y620A|Katalog|Rulo motorları.
+J4|Ortak|Süpürge|1 set|SMC CJPB6-15 silindir ve VQ110 valf|Konfigürasyon|Baskı kaldırma.
+M1|Ortak|Hazne|2|416 kartlık yaylı hazne, biri yedek|OEM teklif|Tek kart ayırma ve <30 s değişim denenmedi.
+M2|Ortak|Hazne|1 set|Çift kart sensörü ve kart okuma|OEM teklif|Kart kimliğini izleyiciden gizle.
+T1|04-S|Mekik|1|Çift tırnaklı lineer eksen. Strok 91,8 mm, 130 ms itme, 100 ms dönüş|OEM teklif|Tepe 1,06 m/s ve 33 m/s² (itme). Motor ve tırnak kütlesi boyutlandırılacak.
+T2|04-S|Mekik|2|Yaylı çekilir itme tırnağı, 4 mm düşey hareket|OEM teklif|Dönüşte sonraki kartın altından geçer.
+T3|04-S|Kaset|1|Kapalı döner kaset, besleme ekseninde 180° / 160 ms|OEM teklif|Tepe 281 dev/dak ve 736 rad/s². Yaprak yay kuvveti 0,15–0,30 N.
+T4|04-S|Kutu|1|38 mm yüksek opak kutu ve keçe hizasında açık yuva|OEM teklif|Süpürgeye en az 3,5 mm yatay boşluk var. Tolerans payı dar.
+A1|04-L|Kaset|1|Masa altı rulolu kaset, 180° / 200 ms ve iki bağımsız tahrik|OEM teklif|Tepe 225 dev/dak ve 471 rad/s².
+A2|04-L|Asansör|1|82 mm strok, 100 ms, vakumlu tabla|OEM teklif|Tepe 1,23 m/s ve 49 m/s². Kart yavaşlarken tutulmalı.
+A3|04-L|Kutu|1|Masa altı çerçeve ve kesim ağzı|OEM teklif|Masa üstünde yükselen kutu yok.
+C1|Ortak|Pano|4|Copley Accelnet Plus BEL-090-06|Katalog|Vantuz Z ve üç rulo.
+C4|Ortak|Pano|2–3|Besleyici servo sürücüsü|Boyutlandırılacak|04-S: mekik ve kaset. 04-L: giriş, kaset ve asansör.
+C2|Ortak|Pano|1 set|Beckhoff CX5240 + TwinCAT 3|Konfigürasyon|CS9 ile zaman eşitleme, emniyet zinciri.
+C3|Ortak|Pano|1 set|24 / 48 V ve sürücü beslemeleri|OEM teklif|Güç ve fren hesabı.

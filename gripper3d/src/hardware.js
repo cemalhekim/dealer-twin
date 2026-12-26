@@ -126,7 +126,7 @@ export function assembly(b, section, lean=false) {
   shaft(tool, alloy, 0, 0, 29, 16, 8);
   for (let i = 0; i < 8; i++)
     screw(tool, 26 * Math.cos((i * Math.PI) / 4), 26 * Math.sin((i * Math.PI) / 4), 20, 1.55);
-  badge(tool, lean?"ASTRA   /   03":"ASTRA   /   01", -56, 0, lean?2.65:2.1, 44, 10);
+  badge(tool, lean?"ASTRA   /   04":"ASTRA   /   01", -56, 0, lean?2.65:2.1, 44, 10);
   // The rod extends with the measured pad stroke. Its sleeve stays on the tool.
   shaft(tool, graphite, 0, 0, -10, 14, 18);
   shaft(tool, alloy, 0, 0, -19, 11, 3);
@@ -293,27 +293,27 @@ export function assembly(b, section, lean=false) {
   };
 }
 
-// Epson GX10-C854S tabletop dimensions, GX series manual Rev.11 pp.339,417.
-// The shell is illustrative. Origin of joint 1 faces the players (+Y).
-export const GX = { first: 0.45, second: 0.4, baseY: -0.145, zHome: 0.3935, stroke: 0.42 };
+// Stäubli TS2-80, 380 + 420 mm links, optional 400 mm Z stroke.
+// The shell is illustrative, not the manufacturer CAD. Origin of joint 1 faces the players (+Y).
+export const ARM = { first: 0.38, second: 0.42, baseY: -0.1, zHome: 0.3935, stroke: 0.4 };
 export function scara(world) {
   const root = group(world),
-    base = group(root, 0, GX.baseY * 1000),
-    first = group(root, 0, GX.baseY * 1000, 411.5),
+    base = group(root, 0, ARM.baseY * 1000),
+    first = group(root, 0, ARM.baseY * 1000, 411.5),
     second = group(root),
     wrist = group(root);
   first.name = "upperArm";
   second.name = "forearm";
   wrist.name = "quill";
-  box(base, graphite, 0, 24, -16, 280, 320, 32, 9);
-  box(base, graphite, 0, 0, 10, 240, 240, 20, 11);
-  for (const x of [-100, 100]) for (const y of [-100, 100]) screw(base, x, y, 20, 8);
-  shaft(base, alloy, 0, 0, 30, 99, 20);
-  shaft(base, ceramic, 0, 0, 178, 94, 280);
-  shaft(base, graphite, 0, 0, 322, 95, 14);
-  shaft(base, ceramic, 0, 0, 345, 93, 36);
+  box(base, graphite, 0, 0, -16, 200, 200, 32, 9);
+  box(base, graphite, 0, 0, 10, 190, 190, 20, 11);
+  for (const x of [-80, 80]) for (const y of [-80, 80]) screw(base, x, y, 20, 8);
+  shaft(base, alloy, 0, 0, 30, 88, 20);
+  shaft(base, ceramic, 0, 0, 178, 82, 280);
+  shaft(base, graphite, 0, 0, 322, 83, 14);
+  shaft(base, ceramic, 0, 0, 345, 82, 36);
   shaft(base, chrome, 0, 0, 367, 76, 11);
-  const length = GX.first * 1000;
+  const length = ARM.first * 1000;
   box(first, ceramic, length / 2, 0, 0, length, 153, 80, 14);
   for (const x of [0, length]) {
     shaft(first, ceramic, x, 0, 0, 78, 80);
@@ -323,7 +323,7 @@ export function scara(world) {
   }
   shaft(first, graphite, length, 0, 53, 64, 26);
   shaft(first, chrome, length, 0, 57, 65, 6);
-  const end = GX.second * 1000;
+  const end = ARM.second * 1000;
   box(second, graphite, 197, 0, -29, 500, 151, 21, 10);
   box(second, ceramic, 122, 0, 80, 384, 158, 198, 33);
   box(second, ceramic, 335, 0, 29, 216, 139, 96, 23);
@@ -333,8 +333,8 @@ export function scara(world) {
   shaft(second, alloy, end, 0, 76, 28, 8);
   shaft(second, led, 14, 0, 183, 12, 10);
   for (let i = 0; i < 9; i++) box(second, graphite, 30 + i * 10, 0, 179, 4, 69, 2);
-  badge(second, "GX10-C854S", 151, -79.2, 69, 159, 33, rad);
-  badge(second, "GX10-C854S", 151, 79.2, 69, 159, 33, -rad);
+  badge(second, "TS2-80", 151, -79.2, 69, 159, 33, rad);
+  badge(second, "TS2-80", 151, 79.2, 69, 159, 33, -rad);
   pipe(second, rubber, 7, [
     [263, 0, 170],
     [279, 0, 193],
@@ -347,13 +347,13 @@ export function scara(world) {
   for (const g of [base, first, second, wrist]) batch(g);
   function update(tool) {
     const dx = tool.x,
-      dy = tool.y - GX.baseY,
+      dy = tool.y - ARM.baseY,
       r = Math.hypot(dx, dy);
-    const { first: a, second: b } = GX;
+    const { first: a, second: b } = ARM;
     const theta =
       Math.atan2(dy, dx) - Math.acos(T.MathUtils.clamp((r * r + a * a - b * b) / (2 * a * r), -1, 1));
     first.rotation.z = theta;
-    second.position.set(a * Math.cos(theta), GX.baseY + a * Math.sin(theta), 0.516);
+    second.position.set(a * Math.cos(theta), ARM.baseY + a * Math.sin(theta), 0.516);
     second.rotation.z = Math.atan2(tool.y - second.position.y, tool.x - second.position.x);
     wrist.position.copy(tool);
   }
