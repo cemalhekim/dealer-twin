@@ -98,10 +98,10 @@ def leader(label, x, y, tx, ty):
     c.restoreState()
 
 
-def heading(x, title):
-    if c.stringWidth(title, "Helvetica-Bold", 19) > col:
+def heading(title):
+    if c.stringWidth(title, "Helvetica-Bold", 23) > width:
         raise ValueError(title)
-    text(x, 81, title, 19, True)
+    text(left, 81, title, 23, True)
 
 
 def paragraph(x, y, desc, limit):
@@ -110,7 +110,7 @@ def paragraph(x, y, desc, limit):
 
 
 frame(1, "SYSTEM DESIGN")
-heading(left, "Automated blackjack")
+heading("ASTRA 04-S automated blackjack dealer")
 section(
     left,
     111,
@@ -141,7 +141,6 @@ section(
     780,
 )
 
-heading(right, "The tabletop feeder")
 section(
     right,
     111,
@@ -190,8 +189,7 @@ section(
 c.showPage()
 
 frame(2, "ROBOT WRIST   /   SIMULATION")
-heading(left, "Dealing the cards")
-heading(right, "Clearing the table")
+heading("How one arm deals and clears the table")
 
 
 def panel(x, y, name, title, desc, label, px, py, tx, ty):
