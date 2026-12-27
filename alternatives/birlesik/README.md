@@ -1,4 +1,6 @@
-# Birleşik 01
+# Model A: Birleşik 01
+
+İki son seçenekten A. Diğer seçenek: [Model B (hazne robotun ucunda)](https://github.com/caner1396/dealer-twin-astra-04/tree/model-b/alternatives/model-b).
 
 ASTRA 04-S'nin vantuzlu dağıtımı, Hibrit 03'ün süpürme ve istiflemesi, kart kaynağı ARRISE'ın vereceği kart makinesi. Robot Stäubli TS2-80. Yalnız simülasyon ve hareket hesabı.
 
