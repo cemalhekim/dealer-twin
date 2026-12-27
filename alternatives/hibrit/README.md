@@ -1,6 +1,6 @@
 # Hibrit ve ana görüntüleyici
 
-- `ana-goruntuleyici/ROBOT-KRUPIYE.html`: sekiz tasarımın hepsi tek dosyada. İndirip çift tıklayınca açılır, internet gerekmez.
+- `ana-goruntuleyici/ROBOT-KRUPIYE.html`: 13 tasarımın hepsi tek dosyada. İndirip çift tıklayınca açılır, internet gerekmez.
 - `dist/HIBRIT.html`: yalnız hibritin 3B görüntüleyicisi.
 - `rapor.md`: hibritin sonuçları, varsayımları ve sınırları.
 - `docs/parca-listesi.csv`: hibritin parçaları.
