@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="422" viewBox="0 0 1000 422">
+<title>ASTRA 04-S tabletop card path, side section</title>
+<rect width="1000" height="422" rx="18" fill="#102c36"/>
+<g font-family="Helvetica" font-size="18" fill="#e5f3f2">
+<text x="34" y="40" fill="#62dfbf" font-weight="bold">01    /    TABLETOP FEED</text>
+<text x="966" y="40" text-anchor="end" fill="#b9cfd2">Side section   /   schematic</text>
+<path d="M37 319 H965" stroke="#52dbb7" stroke-width="7"/>
+<rect x="37" y="324" width="928" height="13" fill="#37565e"/>
+<path d="M59 316 V91 Q59 80 72 80 H250 Q263 80 263 94 V222 H248 V99 H74 V316 Z" fill="#76959d"/>
+<rect x="82" y="112" width="158" height="103" rx="3" fill="#eef5ef"/>
+<path stroke="#819b9e" stroke-width="2" d="M82 124H240 M82 137H240 M82 150H240 M82 163H240 M82 176H240 M82 189H240 M82 202H240"/>
+<rect x="82" y="217" width="159" height="7" fill="#ffb466"/>
+<rect x="82" y="225" width="97" height="52" fill="#294a53"/>
+<circle cx="203" cy="247" r="20" fill="#62dfbf"/><circle cx="203" cy="247" r="9" fill="#173541"/>
+<path d="M74 300H264V316H74Z M250 246 H941 V316 H250 Z" fill="#365760"/>
+<rect x="280" y="227" width="163" height="11" fill="#76959d"/>
+<rect x="288" y="217" width="149" height="7" fill="#ffb466"/>
+<path d="M266 200H450 V155 Q450 137 466 137H694Q712 137 712 155V209H697V153H466V216H266Z" fill="#76959d"/>
+<rect x="478" y="210" width="199" height="20" rx="5" fill="#537984"/>
+<rect x="485" y="216" width="185" height="7" fill="#ffb466"/>
+<path d="M524 203 C536 145 640 151 645 199" fill="none" stroke="#62dfbf" stroke-width="5"/>
+<path d="M631 189 L646 207 L655 185 Z" fill="#62dfbf"/>
+<path d="M445 247H704V309H445Z" fill="#21414d"/>
+<path d="M285 270H432 M496 270H678 M736 270H894" stroke="#62dfbf" stroke-width="4"/>
+<path d="M425 261L441 270 425 279 M671 261L687 270 671 279 M887 261L903 270 887 279" fill="#62dfbf"/>
+<rect x="725" y="226" width="206" height="15" rx="3" fill="#7998a0"/>
+<rect x="738" y="217" width="180" height="7" fill="#ffb466"/>
+<rect x="817" y="84" width="22" height="72" rx="4" fill="#d5e3e3"/>
+<rect x="806" y="137" width="44" height="22" rx="4" fill="#5f9097"/>
+<path d="M816 159L792 181H864L840 159Z" fill="#62dfbf"/>
+<path d="M828 187V209" stroke="#62dfbf" stroke-width="3" stroke-dasharray="4 4"/>
+<path d="M757 205V137 M749 148L757 134 765 148" stroke="#62dfbf" stroke-width="3" fill="none"/>
+<path d="M333 115V183 M574 107V132 M879 108H845" fill="none" stroke="#a1bcc2" stroke-width="2"/>
+<text x="296" y="99">Buffer</text><text x="574" y="95" text-anchor="middle">Shielded 180° cassette</text><text x="960" y="114" text-anchor="end">Vacuum</text>
+<g text-anchor="middle" font-weight="bold" font-size="20">
+<text x="161" y="380">Single-card exit</text><text x="359" y="380">Index shuttle</text><text x="580" y="380">Turn or pass</text><text x="828" y="380">Pickup pocket</text>
+</g></g></svg>
