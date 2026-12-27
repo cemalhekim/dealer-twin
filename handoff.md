@@ -123,7 +123,7 @@ GitHub özel deposu [cemalhekim/dealer-twin](https://github.com/cemalhekim/deale
 ```sh
 python3.13 -m venv .venv
 . .venv/bin/activate
-python -m pip install mujoco==4.1.0 numpy==2.5.5
+python -m pip install mujoco==4.1.0 numpy==2.5.5 shapely
 python -m unittest discover -s tests -v
 (cd gripper3d && npm ci && npm test)
 PYTHONPATH=. python out/flip/compare_down.py normal down fast

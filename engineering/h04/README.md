@@ -6,7 +6,7 @@
 
 | Seçenek | Masaya eklenen | 33 kartta bulgu | Karar |
 |---|---|---|---|
-| [A · Çeneler](jog.md) | 16 mm derinlikte tepsi, ön iticiler ve kamlı çene | Yüzey 2,385 s'de boş. Sürtünme eklenince 33 karttan yalnız 1'i kaset açısına sığıyor. | Bağımsız çözüm olarak ele. Küçük son düzeltmelere uygun olabilir. |
+| [A · Çeneler](jog.md) | 16 mm derinlikte tepsi, ön iticiler ve kamlı çene | Yüzey 2,385 s'de boş, hizalama bu süreye dahil değil. Etkin μ=0,05'te 33 karttan yalnız 1'i kaset açısına sığıyor. | Bağımsız çözüm olarak ele. Küçük son düzeltmelere uygun olabilir. |
 | [B · Bant](belt.md) | Sığ tepsi, tekilleştirici, bant ve baskı merdanesi | İdeal eşzamanlı akış 4,901 s. Giriş 200 ms daha gecikirse 5,101 s. | Mevcut başlık korunacaksa yedek deney. |
 | [C · Paket](packet.md) | Küçük arka kaset ve başlık altında 140 × 170 mm toplama ağzı | XY hareketi 1,644 s. Durak başına 300 ms ve son boşaltmaya 200 ms ayrılırsa 4,544 s. | Keçe üzerinde alma ve hasar deneyiyle başla. |
 | [Hibrit 03](../h03/README.md) | Geniş kutu, ilave portal ve çevirici | 2,349 s'de masa boş, kinematik planda 56,762 s'de tek sütun hazır. | Ters kartı bağımsız düzeltebilen referans. |
@@ -25,11 +25,11 @@
 | 32 mm | 2,376 s | 0 | 0 |
 | 55 mm | 2,401 s | 0 | 1 |
 
-Belirgin sapma için merkez parçasının düşey normal bileşeninin mutlak değeri 0,98 altı kullanıldı. 16 mm seçimi düşüşü en aza indiriyor. 33 kartın nominal 9,9 mm yığınına 6,1 mm pay kalıyor. [Altı ek yerleşimde](repeat.json) masa 2,391–2,407 s'de boşaldı. Her birinde 33 kart da yüzü yukarı kaldı. Katı sınırların sayısal aşılması en çok 0,088 mm. Bunlar aynı kart malzemesi ve aynı simülasyondaki yedi koşudur. Farklı sürtünme ve kıvrımlarda garanti sağlamaz.
+Belirgin sapma için merkez parçasının düşey normal bileşeninin mutlak değeri 0,98 altı kullanıldı. 16 mm seçimi düşüşü en aza indiriyor. 33 kartın nominal 9,9 mm yığınına 6,1 mm pay kalıyor. [Altı ek yerleşimde](repeat.json) masa 2,391–2,407 s'de boşaldı. Her birinde 33 kart da yüzü yukarı kaldı. Katı sınırların sayısal aşılması en çok 0,088 mm. Bunlar aynı kart malzemesi ve aynı simülasyondaki yedi koşudur. 33 kartlık yerleşim dağıtımdan gelmiyor. Kartlar hedef noktalarına 1 mm ve 0,01 rad standart sapmayla yerleştiriliyor. Farklı sürtünme ve kıvrımlarda garanti sağlamaz.
 
 ## Süreleri ve görüntüyü ayırmak
 
-- **A** · Çene açıları 45°, 135°, 90°. İlk merkezleme ve katmanların birbirinin üzerine çıkması varsayılıyor. [Geometrik model](prepare.py) 16 mm tepside ölçülen açılarla sıfır sürtünmede 33/33, etkin μ=0,05'te 1/33 uygun yön buluyor. [Diğer deney](jog.md) kenara ilk geliş açılarını kullandığından aynı katsayıda 2/33 veriyor. İki durumda da tam el başarısız. Sahnede çene ve itici hareket süreleri gösterim amaçlı.
+- **A** · Çene açıları 45°, 135°, 90°. İlk merkezleme ve katmanların birbirinin üzerine çıkması varsayılıyor. [Geometrik model](prepare.py) 16 mm tepside ölçülen açılarla sıfır sürtünmede 33/33, etkin μ=0,05'te 1/33 uygun yön buluyor. Geçiş keskin. Aynı açılarda μ=0,026'ya kadar 33/33, μ=0,027'den itibaren 1/33 çıkıyor. μ ölçülmedi. [Diğer deney](jog.md) kenara ilk geliş açılarını kullandığından aynı katsayıda 2/33 veriyor. İki durumda da tam el başarısız. Sahnede çene ve itici hareket süreleri gösterim amaçlı.
 - **B** · 33 kartın 15'i 50 ms içinde geliyor. [648 kuyruk hesabı](belt.py) hazır tekilleştirme varsayıyor. Hızlı örnekte 63 mm ilerleme, 20 mm boşluk, 1,4 m/s ve 20 ms ek süreyle her 79,3 ms'de bir kart gerekiyor. 92 mm ağız 52 karttan sadece 7'sini giriş açısında kabul ediyor. Oynatıcıda güvenli sıralamayı anlatmak için bant kol park ettikten sonra gösteriliyor. Videodaki ideal merkezleme ve hizalama mekanik olarak çözülmedi. 4,901 s için süpürme sürerken çalışmak gerekir.
 - **C** · [Yatay hareket](packet.json) mevcut modelden 1 ms örnekleniyor. İlk taslakta krupiye elinin 247,9 mm genişliği tek ağza sığmadı. Krupiyeyi iki durakta toplamak çözümü daralttı. Dikey hareket, dilin kartın altına girişi, paket tutucular ve son bırakma kinematik gösterimdir. Paketler üst üste yerleştirilirken kavrama ve kart deformasyonu çözülmüyor. Dağıtım sırasında açılıp kapanma, çarpışmalar, yay kuvveti, uç ağırlığı ve güvenlik açık konular. İstif sonunda kolun uzaklaşması 200 ms boşaltma bütçesine dahil değil. Yeni çevrim için park zamanını da ölçmek gerekiyor.
 
@@ -44,7 +44,7 @@ Belirgin sapma için merkez parçasının düşey normal bileşeninin mutlak de�
 | ±3 mm / ±3° | 4.014 | 4.500 |
 | ±5 mm / ±5° | 1.152 | 887 |
 
-19 kartta daha uzun yol nedeniyle **durak başına 344 ms'nin altında kalmak** iki el için ortak ilk bütçe. H02'nin 130 + 150 ms iniş ve kalkışı aynen uygulanırsa kalan süre yaklaşık 64 ms. Oyuncu önünde güvenle kısaltılabilen bir strok bulunamazsa bunu proje takviminde doğrulanmış süre gibi kullanmayın.
+19 kartta daha uzun yol nedeniyle **durak başına 344 ms'nin altında kalmak** iki el için ortak ilk bütçe. H02'nin 130 ms kalkışı ve 150 ms inişi aynen uygulanırsa kalan süre yaklaşık 64 ms. Oyuncu önünde güvenle kısaltılabilen bir strok bulunamazsa bunu proje takviminde doğrulanmış süre gibi kullanmayın.
 
 1. Önce masaüstünde tek ince dil ve yaylı mandal üretin. Tek kart, yan yana iki krupiye kartı, dört örtüşen kart ve eskitilmiş kartları keçe üzerinde deneyin. Her seferinde altta kalan kart, köşe izi, yön, çift alma ve süreyi kaydedin.
 2. Paketleri düşürmeden dokuz çevrimde biriktirmeyi ve tek seferde bırakmayı deneyin. İlk hedef 33 giriş, 33 çıkış, sıfır ters kart, kenar hasarı olmaması. Yön veya sayım belirsizse devri durdurun.
@@ -52,7 +52,7 @@ Belirgin sapma için merkez parçasının düşey normal bileşeninin mutlak de�
 
 ## Tekrar çalıştırma
 
-Python ortamında MuJoCo, NumPy, Shapely ve Numba gerekir. Video için FFmpeg ve Chrome kullanılır. macOS dışındaysanız CHROME değişkenini ayarlayın.
+Python ortamında MuJoCo 4.1.0, NumPy 2.5.5 ve Shapely gerekir. Kart kayıtları depodaki `out/exports/Hibrit-03.html` içinden okunur. Bu dosyayı yeniden üretirseniz aşağıdaki karşılaştırma değişebilir. Video için FFmpeg ve Chrome kullanılır. macOS dışındaysanız CHROME değişkenini ayarlayın.
 
 ```sh
 export PYTHONPATH="$PWD/alternatives/hibrit"
