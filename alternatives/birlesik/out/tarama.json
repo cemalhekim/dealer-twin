@@ -1,0 +1,413 @@
+{
+ "kutle": [
+  {
+   "m": 1.4,
+   "scale": 1.0,
+   "worst": 556,
+   "at": "17",
+   "over": 0,
+   "full": 554,
+   "deal16": 7604,
+   "extra": 453,
+   "waits": 0
+  },
+  {
+   "m": 1.4,
+   "scale": 0.72,
+   "worst": 620,
+   "at": "17",
+   "over": 0,
+   "full": 600,
+   "deal16": 8373,
+   "extra": 477,
+   "waits": 0
+  },
+  {
+   "m": 1.4,
+   "scale": 0.65,
+   "worst": 647,
+   "at": "17",
+   "over": 0,
+   "full": 621,
+   "deal16": 8685,
+   "extra": 486,
+   "waits": 0
+  },
+  {
+   "m": 1.4,
+   "scale": 0.6,
+   "worst": 665,
+   "at": "17",
+   "over": 1,
+   "full": 634,
+   "deal16": 8939,
+   "extra": 496,
+   "waits": 0
+  },
+  {
+   "m": 1.4,
+   "scale": 0.5,
+   "worst": 716,
+   "at": "17",
+   "over": 94,
+   "full": 681,
+   "deal16": 9609,
+   "extra": 518,
+   "waits": 0
+  },
+  {
+   "m": 1.6,
+   "scale": 1.0,
+   "worst": 556,
+   "at": "17",
+   "over": 0,
+   "full": 555,
+   "deal16": 7606,
+   "extra": 453,
+   "waits": 0
+  },
+  {
+   "m": 1.6,
+   "scale": 0.72,
+   "worst": 623,
+   "at": "17",
+   "over": 0,
+   "full": 603,
+   "deal16": 8387,
+   "extra": 479,
+   "waits": 0
+  },
+  {
+   "m": 1.6,
+   "scale": 0.65,
+   "worst": 647,
+   "at": "17",
+   "over": 0,
+   "full": 623,
+   "deal16": 8689,
+   "extra": 487,
+   "waits": 0
+  },
+  {
+   "m": 1.6,
+   "scale": 0.6,
+   "worst": 668,
+   "at": "17",
+   "over": 1,
+   "full": 639,
+   "deal16": 8957,
+   "extra": 498,
+   "waits": 0
+  },
+  {
+   "m": 1.6,
+   "scale": 0.5,
+   "worst": 716,
+   "at": "17",
+   "over": 94,
+   "full": 681,
+   "deal16": 9615,
+   "extra": 519,
+   "waits": 0
+  },
+  {
+   "m": 1.9,
+   "scale": 1.0,
+   "worst": 557,
+   "at": "67",
+   "over": 0,
+   "full": 557,
+   "deal16": 7614,
+   "extra": 456,
+   "waits": 0
+  },
+  {
+   "m": 1.9,
+   "scale": 0.72,
+   "worst": 626,
+   "at": "17",
+   "over": 0,
+   "full": 606,
+   "deal16": 8405,
+   "extra": 482,
+   "waits": 0
+  },
+  {
+   "m": 1.9,
+   "scale": 0.65,
+   "worst": 648,
+   "at": "17",
+   "over": 0,
+   "full": 626,
+   "deal16": 8703,
+   "extra": 490,
+   "waits": 0
+  },
+  {
+   "m": 1.9,
+   "scale": 0.6,
+   "worst": 671,
+   "at": "17",
+   "over": 1,
+   "full": 645,
+   "deal16": 8981,
+   "extra": 499,
+   "waits": 0
+  },
+  {
+   "m": 1.9,
+   "scale": 0.5,
+   "worst": 718,
+   "at": "17",
+   "over": 94,
+   "full": 685,
+   "deal16": 9633,
+   "extra": 520,
+   "waits": 0
+  },
+  {
+   "m": 2.9,
+   "scale": 1.0,
+   "worst": 569,
+   "at": "67",
+   "over": 0,
+   "full": 569,
+   "deal16": 7702,
+   "extra": 463,
+   "waits": 0
+  },
+  {
+   "m": 2.9,
+   "scale": 0.72,
+   "worst": 633,
+   "at": "17",
+   "over": 0,
+   "full": 622,
+   "deal16": 8527,
+   "extra": 486,
+   "waits": 0
+  },
+  {
+   "m": 2.9,
+   "scale": 0.65,
+   "worst": 660,
+   "at": "17",
+   "over": 1,
+   "full": 644,
+   "deal16": 8846,
+   "extra": 499,
+   "waits": 0
+  },
+  {
+   "m": 2.9,
+   "scale": 0.6,
+   "worst": 678,
+   "at": "17",
+   "over": 33,
+   "full": 658,
+   "deal16": 9109,
+   "extra": 508,
+   "waits": 0
+  },
+  {
+   "m": 2.9,
+   "scale": 0.5,
+   "worst": 731,
+   "at": "17",
+   "over": 95,
+   "full": 707,
+   "deal16": 9804,
+   "extra": 530,
+   "waits": 0
+  }
+ ],
+ "makine": [
+  {
+   "T": 0,
+   "worst": 623,
+   "at": "17",
+   "over": 0,
+   "full": 603,
+   "deal16": 8387,
+   "extra": 479,
+   "waits": 0
+  },
+  {
+   "T": 100,
+   "worst": 623,
+   "at": "17",
+   "over": 0,
+   "full": 603,
+   "deal16": 8387,
+   "extra": 479,
+   "waits": 0
+  },
+  {
+   "T": 200,
+   "worst": 623,
+   "at": "17",
+   "over": 0,
+   "full": 603,
+   "deal16": 8387,
+   "extra": 479,
+   "waits": 0
+  },
+  {
+   "T": 260,
+   "worst": 623,
+   "at": "17",
+   "over": 0,
+   "full": 603,
+   "deal16": 8387,
+   "extra": 479,
+   "waits": 0
+  },
+  {
+   "T": 300,
+   "worst": 623,
+   "at": "17",
+   "over": 0,
+   "full": 603,
+   "deal16": 8387,
+   "extra": 479,
+   "waits": 0
+  },
+  {
+   "T": 350,
+   "worst": 623,
+   "at": "17",
+   "over": 0,
+   "full": 603,
+   "deal16": 8387,
+   "extra": 479,
+   "waits": 0
+  },
+  {
+   "T": 400,
+   "worst": 627,
+   "at": "25",
+   "over": 0,
+   "full": 603,
+   "deal16": 8395,
+   "extra": 479,
+   "waits": 8
+  },
+  {
+   "T": 450,
+   "worst": 717,
+   "at": "156",
+   "over": 94,
+   "full": 661,
+   "deal16": 9073,
+   "extra": 479,
+   "waits": 204
+  },
+  {
+   "T": 500,
+   "worst": 775,
+   "at": "7",
+   "over": 127,
+   "full": 761,
+   "deal16": 9781,
+   "extra": 479,
+   "waits": 304
+  },
+  {
+   "T": 550,
+   "worst": 831,
+   "at": "7",
+   "over": 127,
+   "full": 817,
+   "deal16": 10531,
+   "extra": 479,
+   "waits": 360
+  },
+  {
+   "T": 600,
+   "worst": 881,
+   "at": "7",
+   "over": 127,
+   "full": 867,
+   "deal16": 11281,
+   "extra": 479,
+   "waits": 410
+  }
+ ],
+ "cevirme": [
+  {
+   "turn": 160,
+   "worst": 623,
+   "at": "17",
+   "over": 0,
+   "full": 603,
+   "deal16": 8387,
+   "extra": 479,
+   "waits": 0
+  },
+  {
+   "turn": 200,
+   "worst": 623,
+   "at": "17",
+   "over": 0,
+   "full": 603,
+   "deal16": 8387,
+   "extra": 479,
+   "waits": 0
+  },
+  {
+   "turn": 240,
+   "worst": 623,
+   "at": "17",
+   "over": 0,
+   "full": 603,
+   "deal16": 8387,
+   "extra": 479,
+   "waits": 0
+  },
+  {
+   "turn": 300,
+   "worst": 687,
+   "at": "1345",
+   "over": 24,
+   "full": 603,
+   "deal16": 8655,
+   "extra": 479,
+   "waits": 124
+  }
+ ],
+ "vakum": [
+  {
+   "seal": 30,
+   "vent": 10,
+   "worst": 633,
+   "at": "17",
+   "over": 0,
+   "full": 613,
+   "deal16": 8547,
+   "extra": 489,
+   "waits": 0
+  },
+  {
+   "seal": 40,
+   "vent": 20,
+   "worst": 653,
+   "at": "17",
+   "over": 1,
+   "full": 633,
+   "deal16": 8867,
+   "extra": 509,
+   "waits": 0
+  },
+  {
+   "seal": 50,
+   "vent": 30,
+   "worst": 673,
+   "at": "17",
+   "over": 33,
+   "full": 653,
+   "deal16": 9187,
+   "extra": 529,
+   "waits": 0
+  }
+ ]
+}
