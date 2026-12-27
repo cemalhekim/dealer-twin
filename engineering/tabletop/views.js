@@ -173,6 +173,6 @@ window.views.feed = () => {
   });
   sun.shadow.camera.updateProjectionMatrix();
   sun.shadow.bias = -0.00009;
-  camera.zoom = 1.61;
-  return renderShot([-0.009, 0, 0.088], [0.202, -0.6, 0.203], 2050, 1050);
+  camera.zoom = 1.4;
+  return renderShot([-0.009, 0, 0.088], [0.202, -0.6, 0.203], 2049, 1366);
 };
