@@ -57,9 +57,12 @@ export function retrofit(
   );
   const graphite = std(0x46525b, 0.32, 0.6);
   scene.add(box(0.65, 0.46, 0.032, graphite, -0.135, -0.231, -0.016));
+  const extra = new THREE.Group();
+  scene.add(extra);
+  scene.userData.rear = extra;
   for (const x of [-0.426, 0.154, 0.905]) {
     for (const y of [-0.092, -0.426]) {
-      scene.add(
+      (x > 0.8 ? extra : scene).add(
         box(
           0.048,
           0.048,
@@ -72,10 +75,13 @@ export function retrofit(
         cyl(0.042, 0.032, M.dark, x, y, -0.796),
       );
     }
-    scene.add(box(0.052, 0.39, 0.046, graphite, x, -0.259, -0.65));
+    (x > 0.8 ? extra : scene).add(
+      box(0.052, 0.39, 0.046, graphite, x, -0.259, -0.65),
+    );
   }
   for (const y of [-0.092, -0.426])
-    scene.add(box(1.36, 0.046, 0.048, graphite, 0.24, y, -0.244));
+    extra.add(box(1.36, 0.046, 0.048, graphite, 0.24, y, -0.244));
+  if (typeof H04 !== "undefined" && H04) return;
   scene.add(
     box(0.74, 0.49, 0.01, M.pit, 0.57, -0.225, -0.215),
     box(

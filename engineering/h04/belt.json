@@ -1,0 +1,146 @@
+{
+  "round": {
+    "count": 19,
+    "xmin": 365.653897408715,
+    "xmax": 703.9321206988786,
+    "min_z_normal": 0.9997214662035901,
+    "angle_min_deg": 22.27811227372633,
+    "angle_max_deg": 89.33081056541337,
+    "max_card_width": 108.21776919132691,
+    "fit_67mm": 0,
+    "fit_92mm": 3,
+    "first_s": 1.9819999999999993,
+    "last_s": 2.1869999999999994,
+    "max_height_centre_mm": 3.6157615406950683,
+    "peak_50ms": 10,
+    "cases": 324,
+    "under_5s": 243,
+    "baseline": {
+      "length": 88,
+      "gap": 20,
+      "v": 1.2,
+      "start_delay_s": 0.2,
+      "dead_s": 0.02,
+      "total_s": 4.371999999999998,
+      "pending_at_last": 19
+    },
+    "best": {
+      "length": 63,
+      "gap": 10,
+      "v": 1.6,
+      "start_delay_s": 0.0,
+      "dead_s": 0.0,
+      "total_s": 2.9582499999999956,
+      "pending_at_last": 15
+    },
+    "faster": {
+      "length": 88,
+      "gap": 20,
+      "v": 1.6,
+      "start_delay_s": 0.2,
+      "dead_s": 0.02,
+      "total_s": 3.944499999999998,
+      "pending_at_last": 19
+    },
+    "crosswise": {
+      "length": 63,
+      "gap": 20,
+      "v": 1.2,
+      "start_delay_s": 0.2,
+      "dead_s": 0.02,
+      "total_s": 3.9761666666666695,
+      "pending_at_last": 19
+    },
+    "crosswise_fast": {
+      "length": 63,
+      "gap": 20,
+      "v": 1.4,
+      "start_delay_s": 0.2,
+      "dead_s": 0.02,
+      "total_s": 3.788428571428569,
+      "pending_at_last": 19
+    },
+    "crosswise_late": {
+      "length": 63,
+      "gap": 20,
+      "v": 1.4,
+      "start_delay_s": 0.4,
+      "dead_s": 0.02,
+      "total_s": 3.9884285714285688,
+      "pending_at_last": 19
+    },
+    "min_v_88": 0.877673224978614
+  },
+  "full": {
+    "count": 33,
+    "xmin": 369.4216787862293,
+    "xmax": 700.5120077504039,
+    "min_z_normal": 0.9984038153032156,
+    "angle_min_deg": 4.73504581672873,
+    "angle_max_deg": 89.37130962917772,
+    "max_card_width": 108.2250092208593,
+    "fit_67mm": 0,
+    "fit_92mm": 4,
+    "first_s": 1.9849999999999999,
+    "last_s": 2.23,
+    "max_height_centre_mm": 4.361320936042154,
+    "peak_50ms": 15,
+    "cases": 324,
+    "under_5s": 67,
+    "baseline": {
+      "length": 88,
+      "gap": 20,
+      "v": 1.2,
+      "start_delay_s": 0.2,
+      "dead_s": 0.02,
+      "total_s": 5.915000000000003,
+      "pending_at_last": 33
+    },
+    "best": {
+      "length": 63,
+      "gap": 10,
+      "v": 1.6,
+      "start_delay_s": 0.0,
+      "dead_s": 0.0,
+      "total_s": 3.5906249999999935,
+      "pending_at_last": 28
+    },
+    "faster": {
+      "length": 88,
+      "gap": 20,
+      "v": 1.6,
+      "start_delay_s": 0.2,
+      "dead_s": 0.02,
+      "total_s": 5.172500000000002,
+      "pending_at_last": 33
+    },
+    "crosswise": {
+      "length": 63,
+      "gap": 20,
+      "v": 1.2,
+      "start_delay_s": 0.2,
+      "dead_s": 0.02,
+      "total_s": 5.2275,
+      "pending_at_last": 33
+    },
+    "crosswise_fast": {
+      "length": 63,
+      "gap": 20,
+      "v": 1.4,
+      "start_delay_s": 0.2,
+      "dead_s": 0.02,
+      "total_s": 4.901428571428572,
+      "pending_at_last": 33
+    },
+    "crosswise_late": {
+      "length": 63,
+      "gap": 20,
+      "v": 1.4,
+      "start_delay_s": 0.4,
+      "dead_s": 0.02,
+      "total_s": 5.101428571428573,
+      "pending_at_last": 33
+    },
+    "min_v_88": 1.7343065693430657
+  }
+}
