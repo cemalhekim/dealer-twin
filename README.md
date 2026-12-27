@@ -1,5 +1,7 @@
 # dealer-twin
 
+[48 saniyede sekiz mekanizma · MP4](out/exports/Dealer-Twin-8-Tasarim.mp4) · [Bölümler ve izleme rehberi](engineering/movie/README.md)
+
 [Caner’in tasarımları ve bağımsız performans incelemesi](engineering/caner-review.md) · [Sekiz tasarım tek HTML](alternatives/hibrit/ana-goruntuleyici/ROBOT-KRUPIYE.html)
 
 > **Yalnızca simülasyon.** ASTRA 04 süreleri gerçek donanımda doğrulanmadı. [Sınırlar](engineering/astra-04.md#sınırlar).
