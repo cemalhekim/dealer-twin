@@ -1,0 +1,66 @@
+{
+ "halka / kasa": [
+  6.0,
+  8.87
+ ],
+ "halka / yuva duvarı": [
+  22.0,
+  15.65
+ ],
+ "halka / kart makinesi": [
+  37.9,
+  5.43
+ ],
+ "halka / robot gövdesi": [
+  112.5,
+  2.33
+ ],
+ "halka çatısı / kasa": [
+  51.9,
+  4.82
+ ],
+ "halka çatısı / yuva duvarı": [
+  61.2,
+  15.74
+ ],
+ "halka çatısı / kart makinesi": [
+  69.8,
+  0.0
+ ],
+ "halka çatısı / robot gövdesi": [
+  237.5,
+  2.33
+ ],
+ "vantuz / kasa": [
+  33.5,
+  2.33
+ ],
+ "vantuz / kart makinesi": [
+  177.2,
+  13.76
+ ],
+ "vantuz / robot gövdesi": [
+  268.1,
+  0.0
+ ],
+ "gövde / kasa": [
+  55.8,
+  13.17
+ ],
+ "gövde / yuva duvarı": [
+  71.7,
+  8.83
+ ],
+ "gövde / kart makinesi": [
+  147.5,
+  13.77
+ ],
+ "gövde / robot gövdesi": [
+  221.2,
+  0.0
+ ],
+ "taşınan kart / yuva duvarı": [
+  9.1,
+  null
+ ]
+}

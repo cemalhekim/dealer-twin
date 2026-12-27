@@ -1,0 +1,98 @@
+[
+ {
+  "case": "Nominal",
+  "worst_ms": 512,
+  "opening": 5.668,
+  "clear": 2.33,
+  "left": 0,
+  "error_mm": 3.14,
+  "visible": 0,
+  "touched": [],
+  "faces": true,
+  "passed": true
+ },
+ {
+  "case": "High stiffness",
+  "worst_ms": 478,
+  "opening": 5.686,
+  "clear": 2.3179999999999996,
+  "left": 0,
+  "error_mm": 10.14,
+  "visible": 0,
+  "touched": [],
+  "faces": true,
+  "passed": false
+ },
+ {
+  "case": "Lip gap 0.15 mm",
+  "worst_ms": 512,
+  "opening": 5.668,
+  "clear": null,
+  "left": 17,
+  "error_mm": 3.14,
+  "visible": 0,
+  "touched": [],
+  "faces": true,
+  "passed": false
+ },
+ {
+  "case": "Low roller friction",
+  "worst_ms": 540,
+  "opening": 5.672,
+  "clear": 2.328000000000001,
+  "left": 0,
+  "error_mm": 3.21,
+  "visible": 1,
+  "touched": [],
+  "faces": true,
+  "passed": false
+ },
+ {
+  "case": "Slippery felt",
+  "worst_ms": 502,
+  "opening": 5.662,
+  "clear": 2.324,
+  "left": 0,
+  "error_mm": 3.21,
+  "visible": 0,
+  "touched": [],
+  "faces": true,
+  "passed": true
+ },
+ {
+  "case": "Load 4.4 kg",
+  "worst_ms": 502,
+  "opening": 5.746,
+  "clear": 2.333,
+  "left": 0,
+  "error_mm": 3.17,
+  "visible": 0,
+  "touched": [],
+  "faces": true,
+  "passed": true
+ },
+ {
+  "case": "65 percent torque proxy",
+  "worst_ms": 528,
+  "opening": 5.7940000000000005,
+  "clear": 2.328000000000001,
+  "left": 0,
+  "error_mm": 3.04,
+  "visible": 0,
+  "touched": [],
+  "faces": true,
+  "passed": true
+ },
+ {
+  "case": "Line acceleration 10 m/s2",
+  "worst_ms": 646,
+  "opening": 7.274,
+  "clear": 2.325000000000001,
+  "left": 0,
+  "error_mm": 3.76,
+  "visible": 0,
+  "touched": [],
+  "faces": true,
+  "passed": true
+ }
+]
