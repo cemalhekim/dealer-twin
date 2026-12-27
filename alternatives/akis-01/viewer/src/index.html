@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AKIŞ 01 – robotsuz krupiye</title>
+<style>
+:root{color-scheme:dark;--bg:#11151b;--panel:#191d24;--line:#2c323c;--ink:#efefef;--ink2:#a7aeb8;--accent:#e8622c;--series:#338ced;--good:#0aac23;--bad:#eb6263}
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1.5 "Segoe UI",system-ui,-apple-system,Roboto,sans-serif}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;padding:0}button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(--series);outline-offset:2px}
+.app{display:grid;grid-template-columns:minmax(0,1fr) 410px;grid-template-rows:auto minmax(0,1fr) auto;height:100vh;height:100dvh}
+header{grid-column:1/3;display:flex;align-items:center;gap:28px;padding:10px 18px;border-bottom:1px solid var(--line)}
+h1{font-size:18px;margin:0;letter-spacing:.01em}h1 span{color:var(--ink2);font-weight:400;margin-left:8px;font-size:14px}
+nav{display:flex;gap:4px;flex-wrap:wrap}nav button{padding:6px 12px;border-radius:6px;color:var(--ink2)}nav button[aria-pressed=true]{background:#2a313b;color:var(--ink)}nav button:hover{color:var(--ink)}
+.stage{position:relative;min-width:0;min-height:0;overflow:hidden}canvas#c{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.hud{position:absolute;left:10px;top:10px;padding:8px 14px 10px;border-radius:8px;background:#11151bb8;pointer-events:none;text-shadow:0 1px 4px #000a;max-width:60%}.hud .big{font-size:34px;font-weight:600;line-height:1.1;font-variant-numeric:tabular-nums}.hud .ph{font-size:16px;margin-top:2px}.hud .sm{color:#c5cbd3;font-size:13px;font-variant-numeric:tabular-nums;margin-top:4px}
+.cams{position:absolute;right:12px;top:12px;display:flex;flex-direction:column;gap:4px;align-items:stretch}.cams button,.cams label{background:#191d24d9;padding:5px 11px;border-radius:6px;font-size:13px;color:var(--ink2);text-align:left;cursor:pointer}.cams button[aria-pressed=true]{color:var(--ink);background:#343c48}
+.cams label{margin-top:6px}.cams input{accent-color:var(--accent);margin:0 6px 0 0;vertical-align:-1px}
+.tag{position:absolute;transform:translate(-50%,-100%);background:#0c0f13e0;border-radius:6px;padding:3px 9px;font-size:13px;white-space:nowrap;pointer-events:none;font-variant-numeric:tabular-nums}
+.bar{border-top:1px solid var(--line);padding:8px 16px 10px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:14px;align-items:center;background:var(--panel)}
+.play{width:42px;height:42px;border-radius:50%;background:var(--accent);display:grid;place-items:center}.play svg{fill:#fff;width:18px}
+.track{position:relative;height:46px;cursor:pointer;touch-action:none}.track svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.sp{display:flex;gap:2px}.sp button{padding:5px 8px;border-radius:6px;color:var(--ink2);font-size:13px;font-variant-numeric:tabular-nums}.sp button[aria-pressed=true]{background:#2a313b;color:var(--ink)}
+aside{grid-row:2/4;grid-column:2;border-left:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;min-height:0}
+aside nav{padding:8px 12px;border-bottom:1px solid var(--line)}aside nav button{padding:5px 10px;font-size:14px}
+.body{overflow:auto;padding:16px 18px 28px;min-height:0;flex:1}h2{font-size:16px;margin:24px 0 8px}h2:first-child{margin-top:0}p{margin:0 0 10px;max-width:62ch}
+.kpi{border-bottom:1px solid var(--line);padding:9px 0;display:grid;grid-template-columns:1fr auto;gap:2px 10px;align-items:baseline}.kpi b{text-align:right;font-size:22px;font-weight:600;font-variant-numeric:tabular-nums}.kpi small{color:var(--ink2);font-size:13px}.ok{color:var(--ink);font-size:13px;white-space:nowrap;text-align:right}.ok i{font-style:normal;color:var(--good);font-weight:700}.no i{color:var(--bad)}
+table{border-collapse:collapse;width:100%;font-size:13px;font-variant-numeric:tabular-nums}th{font-weight:500;color:var(--ink2);text-align:right;vertical-align:bottom;padding:5px 0 5px 9px;border-bottom:1px solid var(--line)}td{text-align:right;padding:5px 0 5px 9px;border-bottom:1px solid #242a33;vertical-align:top}th:first-child,td:first-child{text-align:left;padding-left:0}
+.l td{text-align:left}.l td:last-child{color:var(--ink)}.l td:first-child{color:var(--ink2);white-space:nowrap}
+.note{color:var(--ink2);font-size:13px}ul{padding-left:18px;margin:0 0 10px}li{margin:0 0 7px}details{margin-top:8px}summary{cursor:pointer;color:var(--ink2);font-size:13px}
+#tip{position:fixed;pointer-events:none;background:#0c0f13;border:1px solid var(--line);border-radius:6px;padding:6px 10px;font-size:13px;display:none;z-index:9;max-width:260px}
+.wrap{overflow-x:auto}
+@media (max-width:900px){.app{height:auto;display:block}header{flex-direction:column;align-items:flex-start;gap:6px;padding:10px 12px}header nav button{padding:6px 9px;font-size:14px}.stage{height:58vh;height:58svh}.bar{grid-template-columns:auto 1fr;position:sticky;bottom:0;z-index:5;padding:8px 12px}.track{grid-column:1/3;grid-row:1}.sp{justify-self:end}aside{border-left:0}.hud{max-width:94%;top:6px;left:6px;padding:6px 10px}.hud .big{font-size:26px}.hud .ph{font-size:14px}.cams{top:auto;bottom:6px;left:6px;right:6px;flex-direction:row;flex-wrap:wrap}.cams button,.cams label{padding:6px 9px;margin:0}h1 span{display:block;margin:0}.body{overflow:visible}}
+</style></head>
+<body><div class="app">
+<header><h1>AKIŞ 01<span>robotsuz krupiye masası, fizik kaydı</span></h1><nav id="scen" aria-label="Senaryo"></nav></header>
+<div class="stage"><canvas id="c" aria-label="Masanın 3B görüntüsü"></canvas>
+<div class="hud"><div class="big" id="clock"></div><div class="ph" id="phase"></div><div class="sm" id="live"></div></div><div class="cams" id="cams"></div><div class="tag" id="tag" hidden></div></div>
+<aside><nav id="tabs"></nav><div class="body" id="body"></div></aside>
+<div class="bar"><button class="play" id="play" aria-label="Oynat veya durdur"></button><div class="track" id="track"><svg id="tl"></svg></div><div class="sp" id="speed" aria-label="Oynatma hızı"></div></div>
+</div><div id="tip" role="status"></div>
+<script type="application/json" id="data">/*DATA*/</script>
+<script>/*APP*/</script></body></html>

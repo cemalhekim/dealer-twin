@@ -1,0 +1,69 @@
+# ORBIT 01: sıfırdan robot krupiye
+
+ORBIT 01, yarışmanın üç süre şartını da fizik benzetiminde sağlıyor. Hiçbir parça henüz gerçekte denenmedi.
+
+| Şart | Sınır | ORBIT 01 | ASTRA 04-S (önceki tasarım) |
+|---|---|---|---|
+| Kart dağıtma, en yavaş kart | 650 ms | **{worst} ms** | 530 ms |
+| Deste değişimi | 30 s | **{shoe} s** | ölçülmedi |
+| Masa temizliği, 19 kart | 5 s | **{clear} s** | 4,74 s |
+| Masa temizliği, 33 kart, iki geçiş | 5 s | **{full} s** | ölçülmedi |
+| İlk 16 kart | – | {deal16} s | 7,43 s |
+
+ASTRA 04-S değerleri kendi raporundan alındı. İki modelin fizik ayrıntısı farklı olduğu için karşılaştırma yaklaşıktır.
+
+**Süre nasıl ölçüldü.** İlk 16 kartta, bir önceki kartın durmasından bu kartın durmasına kadar. Sonradan istenen kartlarda, istekten kartın durmasına kadar. Yarışmanın resmi ölçüm tanımı herkese açık sayfada yazmıyor; bu tanım bir varsayımdır.
+
+## Nasıl çalışıyor
+
+Destenin tamamı kolun ucunda taşınır, bu yüzden kol her kart için hazneye geri dönmez. Kol oyuncunun önünden 1 m/s ile geçerken merdaneler kartı aynı hızla geriye bırakır. Kartın masaya göre hızı sıfır olur ve kart serilir.
+
+- **Kapalı kart:** Kanalın iki çıkışı vardır. Arka çıkış kartı açık, ön çıkış kapalı serer. Kapalı kart, masaya gömülü vakumlu plakayla {reveal} s içinde açılır.
+- **Temizlik:** Koldaki kavisli süpürge iner ve bütün kartları tek geçişte 7. oyuncunun yanındaki yarığa götürür.
+- **Deste değişimi:** Kol boş hazneyi bir yuvaya bırakır, yandaki yuvadan dolusunu alır.
+- **Split:** Başlıktaki silikon parmak üst kartı yana çeker; eller {split} s içinde ayrılır.
+- **Takip:** Her kart kanalda kamerayla okunur. Çift kartı ultrasonik sensör, kaymayı çıkıştaki ışık bariyeri yakalar.
+
+## Testler
+
+**Tam el.** 19 kartlık el, baştan sona kesintisiz tek bir fizik koşusudur: torku sınırlı motorlar, esneyen kol, bükülen kartlar ve gerçek temas. En büyük yerleşim sapması {err} mm. Başlık masadaki hiçbir karta değmedi.
+
+**Zorlanmış koşullar.** {ok} / {tot} tam el koşusu bütün şartları sağladı. {fail}
+
+**Kapalı kart.** Kartın yüzü, hazneden çıkışından açılana kadar 37 kameranın hiçbirine görünmedi. Gövde ve örtü kaldırılınca aynı kontrol {bare} ms görünürlük buldu, yani kontrol çalışıyor.
+
+**Rastgele eller.** {pace}
+
+**Tek kart ayırma.** {sing}
+
+**Ana motor.** Tepe tork {tau} N·m, etkin tork {rms} N·m. Seçilen motorun katalog değerleri 180 ve 60 N·m.{heavy}
+
+## Testler sırasında çıkan sorunlar
+
+Bunlar tasarım değiştirilerek giderildi:
+
+- Süpürgenin yan duvarları kısayken bir kart dışarı kaçıyordu. Duvarlar 260 mm’den 340 mm’ye uzatıldı.
+- Çok sert kart kanalda sıkışıyordu. Merdane baskısı 12 N’a çıkarıldı ve boğaz merdanesi, kart gerçekten geçene kadar itmeye devam ediyor.
+- Sert kapalı kart serildikten sonra yaylanıp yüzünü gösterebiliyordu. Ön çıkışa eğik bir baskı plakası eklendi.
+- Okuyucunun önü açıktı ve bekleyen kart görülebiliyordu. Işık geçirmeyen bir örtü eklendi.
+
+## Gerçekte yapılabilir mi?
+
+Hızlar ve ivmeler hazır endüstriyel parçaların sınırları içinde. Kol ucu {vtip} m/s’ye ulaştığı için oyuncularla arasında şeffaf bir koruma gerekir.
+
+Belirsiz olan, hareket hâlinde kart sermenin doğruluğu. Bunun için yayımlanmış bir ölçüm bulunamadı; tasarımın en büyük riski budur. İvme yarıya indirildiğinde en yavaş kart {half} ms oluyor.
+
+**Bu çalışmanın kanıtlamadıkları**
+
+{limits}
+
+**İlk yapılacak deneyler**
+
+{next}
+
+## Dosyalar
+
+- `ORBIT-01.html`: 3B görüntüleyici. Dört kayıt içerir: tam el, deste değişimi, split ve 33 kart toplama.
+- `parca-listesi.csv`: parçalar, katalogdan okunan değerler ve varsayımlar. Fiyat araştırılmadı.
+- `kart-sureleri.csv`, `dayaniklilik.csv`: ölçümlerin tamamı.
+- `orbit-01-kaynak.zip`: benzetim ve görüntüleyici kodu.

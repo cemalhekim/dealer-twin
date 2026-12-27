@@ -1,0 +1,75 @@
+kosu,sira,kart,yer,kacinci,yuzu,tur,durma_s,sure_ms,sapma_x_mm,sapma_y_mm,donukluk_derece
+tam el,1,Ts,oyuncu 1,1,acik,dagitim,0.568,568,0.11,-0.33,-0.42
+tam el,2,5h,oyuncu 2,1,acik,dagitim,0.740,172,0.52,0.13,0.23
+tam el,3,6c,oyuncu 3,1,acik,dagitim,0.842,102,-1.16,0.09,-0.06
+tam el,4,Ad,oyuncu 4,1,acik,dagitim,0.942,100,2.04,0.22,0.24
+tam el,5,Kh,oyuncu 5,1,acik,dagitim,1.126,184,0.56,0.22,-0.05
+tam el,6,9d,oyuncu 6,1,acik,dagitim,1.308,182,-0.10,0.15,-0.20
+tam el,7,Qc,oyuncu 7,1,acik,dagitim,1.490,182,0.65,0.05,-0.52
+tam el,8,6d,krupiye,1,acik,dagitim,1.588,98,0.33,0.07,-0.12
+tam el,9,8h,oyuncu 1,2,acik,dagitim,2.026,438,-1.28,0.62,-0.41
+tam el,10,3d,oyuncu 2,2,acik,dagitim,2.126,100,-0.65,0.57,0.51
+tam el,11,5c,oyuncu 3,2,acik,dagitim,2.226,100,-0.75,0.16,-0.53
+tam el,12,Ks,oyuncu 4,2,acik,dagitim,2.326,100,-1.34,0.85,0.10
+tam el,13,7c,oyuncu 5,2,acik,dagitim,2.510,184,-0.84,-0.35,0.16
+tam el,14,Qs,oyuncu 6,2,acik,dagitim,2.692,182,2.04,0.61,-0.26
+tam el,15,Jd,oyuncu 7,2,acik,dagitim,2.874,182,-0.79,0.36,-0.49
+tam el,16,Tc,krupiye,2,kapali,dagitim,2.974,100,0.65,0.47,0.15
+tam el,17,Jh,oyuncu 2,3,acik,istek,4.202,504,-0.42,-0.49,-0.48
+tam el,18,Td,oyuncu 3,3,acik,istek,5.368,441,-1.02,-1.19,-0.29
+tam el,19,3s,krupiye,3,acik,krupiye,7.284,399,-0.72,0.13,-0.05
+split,1,5h,oyuncu 1,1,acik,dagitim,0.568,568,0.11,-0.33,-0.42
+split,2,Td,oyuncu 2,1,acik,dagitim,0.740,172,0.52,0.13,0.23
+split,3,5d,oyuncu 3,1,acik,dagitim,0.842,102,-1.16,0.09,-0.06
+split,4,Tc,oyuncu 4,1,acik,dagitim,0.942,100,2.04,0.22,0.24
+split,5,Ks,oyuncu 5,1,acik,dagitim,1.126,184,0.56,0.22,-0.05
+split,6,2d,oyuncu 6,1,acik,dagitim,1.308,182,-0.10,0.15,-0.20
+split,7,8c,oyuncu 7,1,acik,dagitim,1.490,182,0.65,0.05,-0.52
+split,8,9s,krupiye,1,acik,dagitim,1.588,98,0.33,0.07,-0.12
+split,9,8s,oyuncu 1,2,acik,dagitim,2.026,438,-1.23,0.92,-0.84
+split,10,7s,oyuncu 2,2,acik,dagitim,2.126,100,-0.62,0.54,0.58
+split,11,9d,oyuncu 3,2,acik,dagitim,2.226,100,-1.15,-0.05,0.02
+split,12,3h,oyuncu 4,2,acik,dagitim,2.326,100,-1.06,1.29,-0.72
+split,13,9c,oyuncu 5,2,acik,dagitim,2.510,184,-0.80,-0.52,0.49
+split,14,7c,oyuncu 6,2,acik,dagitim,2.692,182,1.98,0.55,-0.22
+split,15,4s,oyuncu 7,2,acik,dagitim,2.874,182,-0.83,0.71,-1.09
+split,16,7d,krupiye,2,kapali,dagitim,2.974,100,0.65,0.39,0.18
+split,10,7s,oyuncu 2 (split eli),1,acik,split,4.820,1122,0.21,-0.08,0.10
+split,17,Ad,oyuncu 2,2,acik,istek,6.048,503,-0.88,-0.80,0.10
+split,18,6d,oyuncu 2 (split eli),2,acik,istek,7.278,505,-0.90,0.46,0.23
+split,14,7c,oyuncu 6 (split eli),1,acik,split,9.020,1018,0.48,-0.32,-0.13
+split,19,Qs,oyuncu 6,2,acik,istek,10.196,451,-1.36,0.21,0.10
+split,20,Jc,oyuncu 6 (split eli),2,acik,istek,11.372,451,0.15,-0.89,-0.20
+33 kart,1,5h,oyuncu 1,1,acik,dagitim,0.568,568,0.11,-0.33,-0.42
+33 kart,2,Td,oyuncu 2,1,acik,dagitim,0.740,172,0.52,0.13,0.23
+33 kart,3,5d,oyuncu 3,1,acik,dagitim,0.842,102,-1.16,0.09,-0.06
+33 kart,4,Tc,oyuncu 4,1,acik,dagitim,0.942,100,2.04,0.22,0.24
+33 kart,5,Ks,oyuncu 5,1,acik,dagitim,1.126,184,0.56,0.22,-0.05
+33 kart,6,2d,oyuncu 6,1,acik,dagitim,1.308,182,-0.10,0.15,-0.20
+33 kart,7,8c,oyuncu 7,1,acik,dagitim,1.490,182,0.65,0.05,-0.52
+33 kart,8,9s,krupiye,1,acik,dagitim,1.588,98,0.33,0.07,-0.12
+33 kart,9,8s,oyuncu 1,2,acik,dagitim,2.026,438,-1.17,0.42,-0.12
+33 kart,10,7s,oyuncu 2,2,acik,dagitim,2.126,100,-0.65,0.56,0.58
+33 kart,11,9d,oyuncu 3,2,acik,dagitim,2.226,100,-0.79,0.07,-0.37
+33 kart,12,3h,oyuncu 4,2,acik,dagitim,2.326,100,-1.12,0.87,-0.01
+33 kart,13,9c,oyuncu 5,2,acik,dagitim,2.510,184,-0.72,-0.30,-0.03
+33 kart,14,7c,oyuncu 6,2,acik,dagitim,2.692,182,2.02,0.72,-0.47
+33 kart,15,4s,oyuncu 7,2,acik,dagitim,2.874,182,-0.74,0.51,-0.71
+33 kart,16,7d,krupiye,2,kapali,dagitim,2.974,100,0.67,0.55,0.55
+33 kart,17,Ad,oyuncu 1,3,acik,istek,3.616,568,-1.05,-0.88,0.03
+33 kart,18,6d,oyuncu 1,4,acik,istek,4.258,568,-1.65,-0.28,0.11
+33 kart,19,Qs,oyuncu 2,3,acik,istek,4.836,504,-0.29,-0.47,0.17
+33 kart,20,Jc,oyuncu 2,4,acik,istek,5.414,504,-1.70,-0.28,-0.58
+33 kart,21,Ts,oyuncu 3,3,acik,istek,5.930,441,-1.33,-0.23,0.06
+33 kart,22,8h,oyuncu 3,4,acik,istek,6.444,440,-0.72,-0.78,-0.07
+33 kart,23,2c,oyuncu 4,3,acik,istek,6.842,322,-1.20,-0.55,-0.13
+33 kart,24,6c,oyuncu 4,4,acik,istek,7.240,322,-1.33,-0.42,-0.75
+33 kart,25,8d,oyuncu 5,3,acik,istek,7.704,389,-1.41,-0.09,0.12
+33 kart,26,Qc,oyuncu 5,4,acik,istek,8.168,389,-0.74,-0.26,0.00
+33 kart,27,Kd,oyuncu 6,3,acik,istek,8.694,452,-1.66,-0.22,-0.20
+33 kart,28,6s,oyuncu 6,4,acik,istek,9.220,451,0.31,-0.20,0.38
+33 kart,29,3c,oyuncu 7,3,acik,istek,9.812,517,-1.91,-0.66,0.32
+33 kart,30,4h,oyuncu 7,4,acik,istek,10.400,515,-1.51,-0.29,0.12
+33 kart,31,5c,krupiye,3,acik,krupiye,11.668,400,-1.29,0.45,0.28
+33 kart,32,Kc,krupiye,4,acik,krupiye,12.092,400,-2.81,0.28,0.09
+33 kart,33,Jh,krupiye,5,acik,krupiye,12.516,399,-2.13,0.06,-0.11

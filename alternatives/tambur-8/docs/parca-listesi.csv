@@ -1,0 +1,22 @@
+no,alt_sistem,parca,adet,tur,onemli_deger,durum,kaynak
+1,Robot,Stäubli TS2-80 dört eksenli SCARA ve CS9 kontrolcü,1,hazır,"800 mm erişim, 8,4 kg yük, 0,30 s çevrim (2 kg), ±0,015 mm, J4 atalet sınırı 0,1 kg·m²",katalogdan okundu; kısa hareket süreleri satıcıdan istenecek,https://www.staubli.com/content/dam/robotics/products/robots/ts2/TS2-80-4-axis-product-data-sheet-EN.pdf
+2,Tambur,Vakumlu pnömatik silindir SMC ZCUK sınıfı,8,hazır,"50–500 mm/s, strok 30 mm'ye kadar, vakum mil içinden",katalogdan okundu; ağırlığı ve ömrü doğrulanmadı,https://ca01.smcworld.com/catalog/en/vacuum/ZCUK-E/6-4-p0759-0771-zcuk_en/data/6-4-p0759-0771-zcuk_en.pdf
+3,Tambur,Köpük dudaklı vakum pedi 56 × 80 mm,8,özel,"tutma kuvveti 4 N, hareketli kütle 45 g",varsayım; gerçek kartla denenecek,
+4,Tambur,Hızlı vakum ve üfleme valfi,8,hazır,"gecikme 6 ms, vakum boşalması 12 ms",varsayım; model seçilmedi (adaylar: SMC JSY1000 veya Festo MH1),
+5,Tambur,Işık geçirmez gövde: karbon veya alüminyum plaka ve çember Ø369 mm,1,özel,"toplam tambur 1,95 kg, 0,028 kg·m²",varsayım; CAD ile hesaplanacak,
+6,Tambur,Döner hava ve elektrik geçişi veya J4 boyunca hortum demeti,1,özel,yaklaşık 1000° toplam dönüş,tasarlanacak,
+7,Süpürge,"Yarım halka duvar R186,5 mm ve silikon dudak",1,özel,"0,32 kg; keçeye 9 N ile basar",varsayım; gerçek masada denenecek,
+8,Süpürge,Kaldırma silindiri,3,hazır,strok 40 mm,model seçilmedi,
+9,Besleyici,Sekiz yuvalı döner tabla ve servo motoru,1,özel birleşim,"260 rad/s², atalet 0,0125 kg·m²",benzetimle ayarlandı; motor seçilmedi,
+10,Besleyici,Dönerken alçalan kamlı kart çevirme kaseti ve motoru,1,özel,"yarım tur 0,24 s, 26 mm alçalma",benzetimle ayarlandı,
+11,Besleyici,"Kart çekme merdaneleri ve motorları",2,özel birleşim,"1,5 m/s, 60 m/s²",benzetimle ayarlandı; motor seçilmedi,
+12,Besleyici,Vakumlu kart yuvası,8,özel,"2,5 N tutma",varsayım,
+13,Besleyici,İki kanatlı kapak ve sürücüsü,1,özel,"187 mm, 110 ms",varsayım,
+14,Besleyici,Kaldırmalı deste yuvası (416 kart),2,özel,kart seviyesi sabit tutulur,varsayım,
+15,Besleyici,Deste değiştirme kızağı,1,hazır,"110 mm, 0,60 s",varsayım; model seçilmedi,
+16,Besleyici,Kart okuma kamerası,1,hazır,kaset girişinde her kart okunur,model seçilmedi; benzetilmedi,
+17,Besleyici,Ultrasonik çift kart sensörü Pepperl+Fuchs UDC-18GM50 sınıfı,1,hazır,çift kart yakalama,ORBIT 01 araştırmasından; oyun kartında denenecek,https://files.pepperl-fuchs.com/webcat/navi/productInfo/pds/223077_eng.pdf
+18,Masa,Vakumlu çevirme plakası ve servo motoru,1,özel,"180° dönüş 0,24 s",benzetimle ayarlandı,
+19,Masa,Kart toplama açıklığı ve kutusu,1,özel,380 × 150 mm,benzetimle ayarlandı,
+20,Kontrol,EtherCAT hareket kontrolcüsü ve güvenlik PLC'si,1,hazır,1 ms çevrim,model seçilmedi,
+21,Güvenlik,Şeffaf koruma veya güvenlik lazer tarayıcısı,1,hazır,tambur 4 m/s üzerinde,model seçilmedi; risk analizi yapılacak,

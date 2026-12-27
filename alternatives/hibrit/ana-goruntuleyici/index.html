@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Robot krupiye: bütün tasarımlar</title>
+<style>
+:root{color-scheme:dark;--bg:#11151b;--panel:#191d24;--line:#2c323c;--ink:#efefef;--ink2:#a7aeb8;--accent:#1fa39a;--good:#0aac23;--bad:#eb6263}
+*{box-sizing:border-box}html,body{margin:0;height:100%}body{background:var(--bg);color:var(--ink);font:15px/1.5 "Segoe UI",system-ui,-apple-system,Roboto,sans-serif;display:flex;flex-direction:column;height:100vh;height:100dvh}
+button,select{font:inherit;color:inherit}button{background:none;border:0;cursor:pointer;padding:0;text-align:left}:focus-visible{outline:2px solid #338ced;outline-offset:2px}
+.top{flex:none;background:#0b0e12;border-bottom:1px solid var(--line);display:flex;gap:4px;padding:6px 12px;align-items:center}
+.top button{padding:6px 12px;border-radius:6px;color:var(--ink2);white-space:nowrap}.top button:hover{color:var(--ink)}.top button[aria-current=page]{background:var(--accent);color:#04110f;font-weight:600}
+.top .sep{width:1px;height:20px;background:var(--line);margin:0 6px;flex:none}.top select{display:none;flex:1;min-width:0;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:9px 10px;font-size:16px}
+#home{flex:1;overflow:auto;min-height:0}#view{flex:1;min-height:0;position:relative;display:none}#view iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:var(--bg)}
+#msg{position:absolute;inset:0;display:grid;place-items:center;padding:24px;text-align:center;color:var(--ink2);z-index:1;background:var(--bg)}#msg[hidden]{display:none}
+.in{max-width:1320px;margin:0 auto;padding:26px 24px 60px}h1{font-size:26px;line-height:1.25;margin:0 0 6px;text-wrap:balance}h2{font-size:19px;margin:38px 0 10px}p{margin:0 0 10px;max-width:72ch}.sub{color:var(--ink2)}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px;margin-top:20px}
+.card{display:flex;flex-direction:column;background:var(--panel);border-radius:10px;overflow:hidden;outline:1px solid var(--line);outline-offset:-1px}.card:hover{outline-color:#566070}.card.pick{outline:2px solid var(--accent)}
+.card img{width:100%;aspect-ratio:16/10;object-fit:cover;display:block;background:#0b0e12}.card div{padding:12px 14px 14px;display:flex;flex-direction:column;gap:6px;flex:1}
+.card b{font-size:17px;display:flex;justify-content:space-between;gap:8px;align-items:baseline}.card b i{font-style:normal;font-size:13px;font-weight:600;color:var(--accent)}.card span{font-size:14px}.card .st{margin-top:auto;font-size:14px;color:var(--ink2);font-variant-numeric:tabular-nums}.yes,.no{font-weight:700}.yes{color:var(--good)}.no{color:var(--bad)}
+.wrap{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}th{font-weight:500;color:var(--ink2);text-align:right;vertical-align:bottom;padding:8px 0 8px 16px;border-bottom:1px solid var(--line)}td{text-align:right;padding:9px 0 9px 16px;border-bottom:1px solid #242a33;white-space:nowrap}th:first-child,td:first-child{text-align:left;padding-left:0}td button{text-decoration:underline;text-underline-offset:3px;text-decoration-color:#566070}tr.pick td{background:#1fa39a1f}tr.pick td:first-child{box-shadow:inset 3px 0 var(--accent);padding-left:10px}
+.pros td{white-space:normal;text-align:left;vertical-align:top;min-width:190px}.pros th{text-align:left}.pros td:first-child{min-width:110px}
+.note{color:var(--ink2);font-size:14px;margin-top:10px}
+@media (max-width:1080px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:1000px){.top button,.top .sep{display:none}.top select{display:block}}
+@media (max-width:560px){.in{padding:18px 14px 40px}.grid{grid-template-columns:1fr}h1{font-size:22px}}
+td:last-child,th:last-child{padding-right:10px}</style></head><body>
+<nav class="top" id="nav" aria-label="Tasarımlar"></nav>
+<main id="home"><div class="in"><h1>Robot krupiye: sekiz tasarım tek yerde</h1><p class="sub">Bir tasarımı seçince 3B görüntüleyicisi bu sayfada açılır. Dosya internetsiz çalışır.</p><div class="grid" id="grid"></div>
+<h2>Süreler ve maliyet</h2><div class="wrap"><table id="t1"></table></div><p class="note">Bütün süreler benzetimden gelir, hiçbir tasarım gerçekte denenmedi. Sınırlar: kart 650 ms, temizlik 5 s, deste değişimi 30 s. Temizlik 19 kart içindir. ASTRA sürümlerinin fizik modeli daha yalındır. ASTRA 03’ün ilk 16 kart süresi, 630 ms veren hızlı ivme varsayımıyladır. Donanım tek prototip için tahmindir, KDV ve mühendislik hariçtir. Hibritte yalnız 1. ve 7. oyuncu masadaysa bir kart 686 ms sürebilir.<br>* Eski kartların toplanmasını ve ilk yeni kartı da içerir.</p>
+<h2>Puanlar</h2><div class="wrap"><table id="t2"></table></div><p class="note">Her ölçüt 10 üzerindendir, yüksek puan iyidir ve ağırlıklar eşittir. Puanları Claude, parça listelerine ve raporlardaki zayıf noktalara bakarak verdi.</p>
+<h2>Artısı ve eksisi</h2><div class="wrap"><table id="t3" class="pros"></table></div></div></main>
+<main id="view"><div id="msg" role="status"></div></main>
+<script type="application/json" id="meta">/*META*/</script>
+/*BLOBS*/
+<script>
+const D = JSON.parse(document.getElementById('meta').textContent), $ = i => document.getElementById(i), nf = (x, d = 2) => x.toFixed(d).replace('.', ',');
+const lim = (v, ok, t) => `${t} <span class="${ok ? 'yes' : 'no'}" title="${ok ? 'Sınırın altında' : 'Sınırın üstünde'}">${ok ? '✓' : '✕'}</span>`, go = d => `<button data-go="${d.id}">${d.name}</button>`, row = (d, c) => `<tr class="${d.tag ? 'pick' : ''}"><td>${go(d)}</td>${c.map(x => `<td>${x}</td>`).join('')}</tr>`, head = a => '<tr>' + a.map(x => `<th>${x}</th>`).join('') + '</tr>', ms = x => x.toLocaleString('tr-TR') + ' ms';
+$('nav').innerHTML = `<button data-go="">Karşılaştırma</button><span class="sep"></span>` + D.map(go).join('') + `<select aria-label="Tasarım seç"><option value="">Karşılaştırma</option>${D.map(d => `<option value="${d.id}">${d.name}${d.tag ? ' (önerilen)' : ''}</option>`).join('')}</select>`;
+$('grid').innerHTML = D.map(d => `<button class="card ${d.tag ? 'pick' : ''}" data-go="${d.id}"><img alt="" src="${d.img}"><div><b>${d.name}${d.tag ? `<i>${d.tag}</i>` : ''}</b><span>${d.one}</span><span class="st">${d.total} puan · ${lim(0, d.slow < 650, ms(d.slow))} · ${d.cost[0]}–${d.cost[1]} bin €</span></div></button>`).join('');
+$('t1').innerHTML = head(['Tasarım', 'En yavaş kart', 'İlk 16 kart', 'Temizlik', 'Deste değişimi', 'Donanım (bin €)']) + D.map(d => row(d, [lim(0, d.slow < 650, ms(d.slow)), nf(d.d16) + ' s', lim(0, d.clean < 5, nf(d.clean) + ' s'), d.shoe, `${d.cost[0]}–${d.cost[1]}`])).join('');
+$('t2').innerHTML = head(['Tasarım', 'Üretim', 'Bakım', 'Kurulum', 'Arıza riski', 'Maliyet', 'Toplam (100)']) + [...D].sort((a, b) => b.total - a.total).map(d => row(d, [...d.score, `<b>${d.total}</b>`])).join('');
+$('t3').innerHTML = head(['Tasarım', 'En iyi yanı', 'En zayıf yanı']) + D.map(d => row(d, [d.good, d.bad])).join('');
+let frame = null, turn = 0;
+async function unpack(id) {
+  const b = atob($('v-' + id).textContent.trim()), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i);
+  return new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+}
+async function show(id) {
+  const d = D.find(x => x.id === id), my = ++turn; document.querySelectorAll('#nav button').forEach(b => b.dataset.go === (d ? id : '') ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')); document.querySelector('#nav select').value = d ? id : '';
+  if (frame) { frame.remove(); frame = null; }                       // only one 3D scene runs at a time
+  $('home').style.display = d ? 'none' : ''; $('view').style.display = d ? 'block' : 'none'; document.title = (d ? d.name + ' · ' : '') + 'Robot krupiye: bütün tasarımlar'; if (!d) return;
+  const m = $('msg'); m.hidden = false; m.textContent = d.name + ' açılıyor…'; await new Promise(r => setTimeout(r, 30));
+  try {
+    if (!('DecompressionStream' in window)) throw 0;
+    const h = await unpack(id); if (my !== turn) return;
+    const f = document.createElement('iframe'); f.title = d.name + ' 3B görüntüleyicisi'; f.allow = 'fullscreen'; f.onload = () => { if (my === turn) { m.hidden = true; f.contentWindow.focus(); } }; f.srcdoc = h; frame = f; $('view').append(f);
+  } catch (e) { if (my === turn) m.textContent = 'Bu görüntüleyici açılamadı. Dosyayı güncel Chrome, Edge, Firefox veya Safari ile aç.'; }
+}
+const cur = () => { const h = location.hash.slice(1); return D.some(d => d.id === h) ? h : ''; }; let shown = null;
+const sync = () => { if (cur() !== shown) show(shown = cur()); };
+const nav = id => { try { location.hash = id; } catch { } if (cur() !== id) { shown = id; show(id); } else sync(); };
+document.addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (b) nav(b.dataset.go); }); document.querySelector('#nav select').onchange = e => nav(e.target.value); addEventListener('hashchange', sync); sync();
+</script></body></html>

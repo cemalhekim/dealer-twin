@@ -1,0 +1,1 @@
+Sağlamayan tek koşul, bütün hız ve ivmelerin %70'e düşürülmesidir: en yavaş kart 668 ms olur ve 650 ms sınırını 18 ms aşar. Kartlar o koşuda da doğru yere gider ve masa boşalır.

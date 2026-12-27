@@ -1,0 +1,32 @@
+﻿kosul,sonuc,en_yavas_kart_ms,istenen_kart_ms,ilk_16_s,temizlik_s,kalan_kart,sapma_mm
+Temel,geçti,532,418,5.66,2.32,0,3.2
+"Yumuşak kart, E = 1,5 GPa",geçti,504,424,5.66,2.32,0,3.1
+"Sert kart, E = 4,5 GPa",geçti,572,403,5.68,2.32,0,3.0
+"Çok sert kart, E = 6,6 GPa",geçti,508,479,5.66,2.31,0,5.4
+"Çok sert kart, serme hızı 1,0 m/s",kaldı,592,433,5.75,2.32,0,27.0
+"Serme hızı 1,0 m/s",geçti,596,399,5.78,2.31,0,3.2
+"Kaygan keçe, μ = 0,30",geçti,542,446,5.67,2.31,0,3.2
+"Pürüzlü keçe, μ = 0,75",geçti,528,453,5.67,2.3,0,3.2
+"Kart–kart μ = 0,45",geçti,538,448,5.67,2.31,0,3.2
+"Aşınmış merdane, μ = 0,55",geçti,528,442,5.67,2.32,0,3.2
+"Kanal sürtünmesi μ = 0,30",geçti,544,425,5.69,2.32,0,3.0
+Kol esnekliği 20 Hz,geçti,536,447,5.67,2.32,0,3.2
+Robot ivmesi %70,geçti,588,478,6.06,2.34,0,2.7
+Robot ivmesi %50,geçti,614,501,6.65,2.37,0,2.4
+Başlık 1 kg ağır,geçti,554,423,5.78,2.32,0,3.2
+Düz çizgi ivmesi 10 m/s²,kaldı,690,473,7.32,2.32,0,3.2
+"Halka ile keçe arasında 0,15 mm boşluk",kaldı,532,418,5.66,,1,3.2
+Kenar sensörü kapalı,geçti,544,447,5.7,2.32,0,5.3
+Daha ucuz robot: Epson LS10-B,geçti,638,492,6.23,2.34,0,2.8
+Rastgele 1,geçti,578,430,5.71,2.31,0,3.1
+Rastgele 2,geçti,562,416,5.69,2.32,0,3.2
+Rastgele 3,geçti,548,426,5.69,2.32,0,3.1
+Rastgele 4,geçti,534,412,5.67,2.32,0,3.2
+Rastgele 5,geçti,522,433,5.66,2.32,0,3.2
+Rastgele 6,geçti,526,428,5.68,2.32,0,3.0
+Rastgele 7,geçti,522,448,5.67,2.31,0,3.1
+Rastgele 8,geçti,546,424,5.7,2.31,0,3.0
+Rastgele 9,geçti,530,442,5.66,2.32,0,3.2
+Rastgele 10,geçti,540,425,5.69,2.31,0,3.1
+Rastgele 11,geçti,540,434,5.69,2.32,0,3.2
+Rastgele 12,geçti,520,419,5.66,2.31,0,3.1

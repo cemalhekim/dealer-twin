@@ -1,0 +1,142 @@
+[
+ [
+  "shoe",
+  {},
+  {
+   "t0": 0.3,
+   "total": 6.648,
+   "ready": 6.4910000000000005,
+   "cleared": 3.2620000000000005,
+   "old_left": 0,
+   "new_on_drum": 7,
+   "drum_ok": true,
+   "nests_ok": true,
+   "hole_down": true,
+   "others_up": true,
+   "first_err": 0.3646904378612422
+  }
+ ],
+ [
+  "split",
+  {},
+  {
+   "t0": 1.3800000000000001,
+   "separate": 0.33499999999999974,
+   "both": 0.659,
+   "err": 0.21461309327207084,
+   "faces": true
+  }
+ ],
+ [
+  "clear",
+  {
+   "per_hand": 4,
+   "dealer": 5
+  },
+  {
+   "t0": 0.15,
+   "n": 33,
+   "left": 0,
+   "time": 2.458
+  }
+ ],
+ [
+  "clear",
+  {
+   "per_hand": 2,
+   "dealer": 3
+  },
+  {
+   "t0": 0.15,
+   "n": 17,
+   "left": 0,
+   "time": 2.467
+  }
+ ],
+ [
+  "clear",
+  {
+   "per_hand": 5,
+   "dealer": 5,
+   "seed": 1
+  },
+  {
+   "t0": 0.15,
+   "n": 40,
+   "left": 0,
+   "time": 2.443
+  }
+ ],
+ [
+  "clear",
+  {
+   "per_hand": 4,
+   "dealer": 5,
+   "seed": 7,
+   "mu_felt": 0.3
+  },
+  {
+   "t0": 0.15,
+   "n": 33,
+   "left": 0,
+   "time": 2.4570000000000003
+  }
+ ],
+ [
+  "clear",
+  {
+   "per_hand": 4,
+   "dealer": 5,
+   "mu_cc": 0.45,
+   "mu_felt": 0.7
+  },
+  {
+   "t0": 0.15,
+   "n": 33,
+   "left": 0,
+   "time": 2.466
+  }
+ ],
+ [
+  "clear",
+  {
+   "per_hand": 3,
+   "dealer": 4,
+   "lip": 0.00015
+  },
+  {
+   "t0": 0.15,
+   "n": 25,
+   "left": 16,
+   "time": null
+  }
+ ],
+ [
+  "clear",
+  {
+   "per_hand": 3,
+   "dealer": 4,
+   "lip": 0.00025
+  },
+  {
+   "t0": 0.15,
+   "n": 25,
+   "left": 23,
+   "time": null
+  }
+ ],
+ [
+  "clear",
+  {
+   "per_hand": 3,
+   "dealer": 4,
+   "lip": 0.00035
+  },
+  {
+   "t0": 0.15,
+   "n": 25,
+   "left": 22,
+   "time": null
+  }
+ ]
+]

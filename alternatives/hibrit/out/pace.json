@@ -1,0 +1,1 @@
+{"rounds": 300, "settle": 0.12, "deal": {"n": 4142, "p99": 566, "max": 686, "over": 2}, "demand": {"n": 1177, "p99": 469, "max": 469, "over": 0}, "dealer": {"n": 269, "p99": 429, "max": 429, "over": 0}, "cards_max": 29}

@@ -1,0 +1,16 @@
+grup,parca,adet,secim,katalog_degeri,tasarimda_gereken,durum,kaynak
+Tasima,Bölge motoru,38,"maxon EC-i 40 High Torque 100 W (48 V, 488607)","sürekli 0,21-0,22 N·m; durma momenti 1,85 N·m ve üstü; rotor 44 g·cm²; 3920-4390 dev/dk anma, en çok 8000","tepe yaklaşık 0,16 N·m; 4536 dev/dk","Uygun; anma devrini %3 aşar, kısa süreli",https://www.maxongroup.com/medias/sys_master/root/9406692261918/Cataloge-Page-EN-310.pdf
+Tasima,Bölge motoru (ucuz seçenek),38,Nanotec DB42M03,"52 W; 4000 dev/dk; rotor 48 g·cm²; 24 V","tepe yaklaşık 0,16 N·m; 4536 dev/dk","Devir için 1,2:1 kayış gerekir",https://nanotec.com/eu/en/products/639-db42m03
+Tasima,Merdane çifti (4 poliüretan tekerlek),103,"Ø16 × 7 mm, 2 mil","-","baskı 2,5 N/tekerlek","Özel üretim",-
+Tasima,Kanal ve rampa plakaları,1 takım,"0,8 mm paslanmaz sac veya kaplamalı alüminyum","-","aralık 2,0 mm; R 60 mm","Özel üretim",-
+Yonlendirme,Klape sürücüsü,15,Kendrion PDM050 çift kararlı döner mıknatıs,"10-20 ms; en çok 40°; en az 100 milyon anahtarlama","12 ms (20 ms ayrıca denendi)","Uygun aralıkta; atalet hesabı yapılmadı",https://www.kendrion.com/en/products-services/solenoids-actuators/rotary-solenoids/bistable-rotary-solenoids-pdm
+Yonlendirme,Kavşak merdane kaldırıcı,6,Kendrion PDM050,"10-20 ms","12 ms","Mekanizma çizilmedi",https://www.kendrion.com/en/products-services/solenoids-actuators/rotary-solenoids/bistable-rotary-solenoids-pdm
+Cikis,Çıkış merdanesi,15,"alt Ø10, üst Ø12 mm, yaylı","-","baskı 8 N","Özel üretim",-
+Cikis,Keçe kaplı bant modülü,15,"190 × 95 mm (krupiye 290 mm), kauçuk destekli keçe","-","20 mm adım, 0,25 m/s, 3 m/s²","Özel üretim; motoru seçilmedi",-
+Algilama,Kart kenarı sensörü,118,"SICK WF çatal sensör sınıfı veya karta gömülü optik","yanıt 100 µs veya daha kısa; 10 kHz","0,5 ms altında","Örnek seçim; bu kadar noktada karta gömülü optik daha uygundur",https://docs.rs-online.com/0cba/A700000015048302.pdf
+Algilama,Kart okuma kamerası,2,Basler dart daA1920-160um,"1920 × 1200; 160 kare/s; global obtüratör; liste 259 €","saniyede en çok 10 kart","Hız yeterli; okuma yazılımı yapılmadı",https://baslerweb.com/en/shop/daa1920-160um-s-mount
+Algilama,Çift kart sensörü,1,Pepperl+Fuchs UDC-18GM50-400-3E2,"ultrasonik; 20-1200 g/m²; gecikme yaklaşık 15 ms, daha kısası istek üzerine","kart sensörden 23 ms'de geçer","Sınırda; hızlı sürümü istenmeli",https://files.pepperl-fuchs.com/webcat/navi/productInfo/45/453554.pdf
+Deste,İki gözlü deste kızağı,1,Oriental Motor EAS4 (12 mm hatve),"800 mm/s; yatay 30 kg; ±0,02 mm","115 mm; 750 mm/s; yaklaşık 3,1 kg","Uygun; tepe ivme katalogdan doğrulanmalı",https://www.orientalmotor.com/products/pdfs/2015-2016/E/EAS_Series-Linear_Actuators.pdf
+Deste,Yarım ay ayırma merdanesi ve kapı yarığı,1,-,"-","yarık 0,36-0,45 mm","Özel üretim",-
+Atik,Alçalan tabanlı kart kutusu,2,"her biri 416 kart","-","kart başına 0,3 mm iner","Özel üretim; motoru seçilmedi",-
+Kontrol,EtherCAT denetleyici ve sürücüler,1 takım,-,"-","59 hareket ekseni, 1 ms çevrim","Seçilmedi",-

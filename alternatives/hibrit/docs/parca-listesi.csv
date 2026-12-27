@@ -1,0 +1,22 @@
+﻿no,alt_sistem,parca,adet,tur,onemli_deger,durum,kaynak
+1,Robot,Epson GX10-B 850 mm SCARA ve kontrolcüsü,1,hazır,"erişim 850 mm, 10 kg, katalog çevrimi 0,37 s",katalogdan okundu; 3 kg yük ve 20 m/s² düz çizgi üreticiden doğrulanacak; fiyat teklifi yok,epson.com/For-Work/Robots/SCARA/Epson-GX10B-SCARA-Robot---850mm/p/RGX10-B851SSTE
+2,Robot,Epson LS10-B 800 mm (ucuz seçenek),0,hazır,"en yavaş kart 638 ms, pay 12 ms",benzetimde geçti; payı çok az,epson.com/For-Work/Robots/SCARA/Epson-LS10-B-SCARA-Robot---800mm/p/RLS10B802ST9B3
+3,Robot,Taban plakası 190 × 190 × 14 mm,1,özel (basit),"robot, yay merkezinden 130 mm geride; J1 sıfırı sol öne bakar",ankraj ve masa sertliği hesaplanacak,
+4,Başlık,maxon EC-i 30 75 W (539487) merdane motoru,3,hazır,"106 mN·m; boğaz, arka çıkış, ön çıkış",katalogdan okundu (ORBIT 01),maxongroup.com/maxon/view/product/539487
+5,Başlık,Silikon kaplı merdane Ø16 ve Ø8 mm,6,özel,"baskı 12 N, sürtünme 0,55–0,9",varsayım; aşınma denenecek,
+6,Başlık,Kavisli kart kanalı ve saptırma dili,1,özel (3B baskı veya işleme),"yarıçap 40 mm, 70° dönüş, aralık 3,2 mm",benzetimle ayarlandı,
+7,Başlık,Hazne itici: kendinden kilitli mil ve küçük motor,1,özel,5 N baskı,ORBIT 01 tezgâhında benzetildi,
+8,Başlık,Pepperl+Fuchs UDC-18GM50-255-3E2 çift kart sensörü,1,hazır,"tepki 1,5 ms",katalogdan okundu; oyun kartında denenecek,files.pepperl-fuchs.com/webcat/navi/productInfo/pds/223077_eng.pdf
+9,Başlık,Kart okuyan kamera ve halka ışık (örnek: Basler acA1440-220uc),1,hazır,"227 kare/s, global shutter",katalogdan okundu,baslerweb.com/en/shop/acA1440-220uc
+10,Başlık,Işık bariyeri (kart ucu algılama),2,hazır,"tepki 0,1 ms altı",model seçilmedi,
+11,Başlık,"Gövde, bağlantı flanşı ve kablo demeti",1,özel,"bütün uç takım 2,9 kg varsayıldı","tartılacak; 3,9 kg ile de geçti",
+12,Halka,"Yarım halka: polikarbonat duvar, saydam çatı, silikon dudak",1,özel,"yarıçap 186,5 mm, 210°, duvar 38 mm","0,15 mm boşlukta 1 kart kaldı; dudak keçeye değmeli",
+13,Halka,Kısa stroklu kaldırma silindiri,4,hazır,"strok 40 mm, birlikte çalışır",model seçilmedi,
+14,Hazne,416 kartlık şeffaf hazne ve kırlangıç kuyruğu bağlantı,3,özel,"boş 0,25 kg varsayıldı",varsayım,
+15,Hazne,"Tek direk, iki yatay kol ve iki hazne yuvası",1,özel (basit),halka ve başlık direğe en az 32 mm uzaktan geçer,bütün kayıtlarda hesaplandı,
+16,Hazne,Elektrikli kilit,2,hazır,"0,20 s kilit süresi",varsayım; model seçilmedi,
+17,Masa,"Vakumlu çevirme plakası, küçük vakum pompası ve servo motor",1,özel,"kapalı kart 0,28 s içinde açılır",benzetimle ayarlandı,
+18,Masa,Kart açıklığı ve çekmeceli kart kutusu,1,özel,380 × 150 mm açıklık,benzetimle ayarlandı,
+19,Split,İki uçlu silikon parmak ve bobini,1,özel,"eller 0,67 s içinde ayrılır",benzetimle ayarlandı,
+20,Kontrol,"Endüstriyel bilgisayar / PLC, motor sürücüleri, güvenlik PLC’si",1,hazır,merdane ile robot çizgisi 1 ms düzeyinde eşlenmeli,model seçilmedi; Epson kontrolcüsüyle eşleme yöntemi doğrulanacak,
+21,Güvenlik,Şeffaf koruma veya güvenlik lazer tarayıcısı,1,hazır,"başlık en çok 4,9 m/s",model seçilmedi; risk analizi yapılacak,

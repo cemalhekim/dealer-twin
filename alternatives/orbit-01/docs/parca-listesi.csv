@@ -1,0 +1,22 @@
+no,alt_sistem,parca,adet,tur,onemli_deger,durum,kaynak
+1,Ana eksen,HIWIN DMS3C-5xL doğrudan tahrikli döner tabla ve sürücüsü,1,hazır,"60 N·m sürekli, 180 N·m tepe; 300 dev/dk; rotor 0,035 kg·m²; 28,5 kg",katalogdan okundu; sipariş öncesi veri sayfası yeniden kontrol edilecek,hiwin.com/wp-content/uploads/Direct-Drive-Rotary-Tables-Catalog.pdf
+2,Ana eksen,Kollmorgen D083 (yedek seçenek),0,hazır,"50,4 N·m sürekli, 160 N·m tepe",katalogdan okundu,kollmorgen.com/sites/default/files/Kollmorgen_Housed_DDR_Motors_Selection_Guide.pdf
+3,Kol,Karbon fiber kiriş 920 × 80 × 50 mm,1,özel,"3,2 kg ve ilk titreşim modu 30 Hz varsayıldı",varsayım; mukavemet hesabı yapılacak,
+4,Radyal eksen,"Kirişe gömülü kayışlı eksen: 2 adet 12 mm ray, 15 mm kayış, göbekte servo motor",1,özel birleşim (standart parçalar),"en çok 30 m/s², 102 N kullanıldı; ağırlığı 3,2 kg kol bütçesinin içinde varsayıldı","tartılacak; hazır modül (Festo ELGA-TB-KF-70, 50 m/s², 260–350 N) bu ivmenin yapılabildiğini gösterir ama ek ağırlık getirir",ftp.festo.com/public/pneumatic/SOFTWARE_SERVICE/DataSheet/EN_US/8041853.pdf
+5,Bilek,Küçük servo motor ve dişli kutusu,1,hazır,"en az 2 N·m, 7 rad/s",model seçilmedi,
+6,Başlık,maxon EC-i 30 75 W (539487) merdane motoru,3,hazır,"106 mN·m; boğaz, arka çıkış ve ön çıkış",katalogdan okundu,maxongroup.com/maxon/view/product/539487
+7,Başlık,Silikon kaplı merdane Ø16 ve Ø8 mm,6,özel,"baskı 12 N, sürtünme 0,55–0,9",varsayım; aşınma denenecek,
+8,Başlık,Kavisli kart kanalı ve saptırma dili,1,özel (3B baskı veya işleme),"yarıçap 40 mm, 70° dönüş, aralık 3,2 mm",benzetimle ayarlandı,
+9,Başlık,Hazne itici: kendinden kilitli mil ve küçük motor,1,özel,"5 N baskı, kart çıkarken %20",ayrı tezgâhta benzetildi,
+10,Başlık,Pepperl+Fuchs UDC-18GM50-255-3E2 çift kart sensörü,1,hazır,"tepki 1,5 ms",katalogdan okundu; oyun kartında denenecek,files.pepperl-fuchs.com/webcat/navi/productInfo/pds/223077_eng.pdf
+11,Başlık,Basler acA1440-220uc kamera ve halka ışık,1,hazır,"227 kare/s, global shutter",katalogdan okundu; başlığa sığan kart kamera da olabilir,baslerweb.com/en/shop/acA1440-220uc
+12,Başlık,Işık bariyeri (kart ucu algılama),2,hazır,tepki 0.1 ms altı,model seçilmedi,
+13,Hazne,416 kartlık şeffaf hazne ve kırlangıç kuyruğu bağlantı,3,özel,"boş 0,25 kg varsayıldı",varsayım,
+14,Hazne,Hazne yuvası ve elektrikli kilit,2,özel,"20 mm radyal bağlantı, kilit 0,2 s",varsayım; kilit modeli seçilmedi,
+15,Süpürge,"Alüminyum bıçak 380 mm, silikon dudak ve polikarbonat yan duvarlar 340 mm",1,özel,"0,35 kg; dudak keçeye 9 N ile basar","0,35 kg varsayıldı; keçeyle temas gerçek masada denenecek",
+16,Süpürge,Kaldırma silindiri veya bobini,1,hazır,35 mm strok,model seçilmedi,
+17,Masa,Vakumlu çevirme plakası ve servo motoru,1,özel,"180° dönüş 0,24 s",benzetimle ayarlandı,
+18,Masa,Atık yarığı ve kart kutusu,1,özel,135 × 465 mm açıklık,benzetimle ayarlandı,
+19,Split,İki uçlu silikon parmak ve bobini,1,özel,"1,6 N baskı",benzetimle ayarlandı,
+20,Kontrol,EtherCAT hareket kontrolcüsü ve güvenlik PLC'si,1,hazır,1 ms çevrim,model seçilmedi,
+21,Güvenlik,Şeffaf koruma veya güvenlik lazer tarayıcısı,1,hazır,kol ucu 7 m/s üzerinde,model seçilmedi; risk analizi yapılacak,
