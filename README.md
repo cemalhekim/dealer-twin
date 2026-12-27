@@ -1,5 +1,7 @@
 # dealer-twin
 
+**Hibrit 03 · Tek yönlü kart istifi** · [Araştırma ve testler](engineering/h03/README.md) · [3D oynatıcı](out/exports/Hibrit-03.html) · [Video](out/exports/Hibrit-03.mp4)
+
 **Hibrit 02 · Kesimsiz prototip adayı** · [Analiz ve açık riskler](engineering/review/README.md) · [İnteraktif 3D](out/exports/Hibrit-02.html) · [24 saniyelik video](out/exports/Hibrit-02.mp4)
 
 [48 saniyede sekiz mekanizma · MP4](out/exports/Dealer-Twin-8-Tasarim.mp4) · [Bölümler ve izleme rehberi](engineering/movie/README.md)

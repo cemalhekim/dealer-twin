@@ -3,6 +3,7 @@ export function retrofit(
   scene,
   { outline, box, cyl, M, std, uvFlat, feltTexture },
 ) {
+  const sort = typeof H03 !== "undefined" && H03;
   const shape = new THREE.Shape();
   shape.moveTo(0.98, 0);
   shape.lineTo(0.98, 0.08);
@@ -77,7 +78,15 @@ export function retrofit(
     scene.add(box(1.36, 0.046, 0.048, graphite, 0.24, y, -0.244));
   scene.add(
     box(0.74, 0.49, 0.01, M.pit, 0.57, -0.225, -0.215),
-    box(0.74, 0.02, 0.21, M.clear, 0.57, -0.46, -0.105),
+    box(
+      0.74,
+      sort ? 0.014 : 0.02,
+      0.21,
+      M.clear,
+      0.57,
+      sort ? -0.463 : -0.46,
+      -0.105,
+    ),
     box(0.74, 0.02, 0.131, M.clear, 0.57, 0.01, -0.1445),
   );
   for (const x of [0.21, 0.93]) {
@@ -87,7 +96,15 @@ export function retrofit(
     );
   }
   scene.add(
-    box(0.74, 0.02, 0.004, M.accent, 0.57, -0.46, -0.002),
+    box(
+      0.74,
+      sort ? 0.014 : 0.02,
+      0.004,
+      M.accent,
+      0.57,
+      sort ? -0.463 : -0.46,
+      -0.002,
+    ),
     box(0.18, 0.014, 0.025, M.dark, 0.57, -0.478, -0.142),
   );
   for (const x of [-0.075, 0.075])

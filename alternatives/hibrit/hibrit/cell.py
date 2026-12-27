@@ -107,10 +107,15 @@ def plan(p, react=.7, sweep_T=None, *, reveal_wait=.30):
     evs += [(down, 'blade', -LIFT - .010), (up, 'blade', UP)]; ph.append((t_e, 'empty', 'Kartlar kutuda')); pa.goto(wait(0), p.seat_r - .02); pa.wait(.2)
     return dict(path=pa, lays=lays, events=evs, phases=ph, hands=hands, t_start=t_start, t_reveal=t_rev, t_clear=t_c, t_sweep=t_s, t_end_sweep=t_e)
 
-def table(per_hand=4, dealer=5, kw=None, seed=0, T=None, rec=None):
+def table(per_hand=4, dealer=5, kw=None, seed=0, T=None, rec=None, *, park=False):
     """Clearing any number of cards that lie at their dealt places."""
     p = P(**(kw or {})); g = np.random.default_rng(seed); pl = [(k, j) for j in range(per_hand) for k in range(7)] + [(7, j) for j in range(dealer)]
-    pa = Path(p, -60 * DEG, .38); pa.wait(.15); t0 = pa.t; down, a, b, up = pa.clearing(T=T); pa.wait(.35)
+    pa = Path(p, -60 * DEG, .38); pa.wait(.15); t0 = pa.t; down, a, b, up = pa.clearing(T=T)
+    if park:
+        pa.goto(rnd.slot(p, 0, 0)[1] - 30 * DEG, p.seat_r - .02)
+        pa.wait(.2)
+    else:
+        pa.wait(.35)
     c = Cell(p, len(pl), seed=seed); f = lambda z: c.d.ctrl.__setitem__(c.act['blade'], z); c.at(down, f, -LIFT - .010); c.at(up, f, UP); c.init(pa.array())
     for i, (s, k) in enumerate(pl):
         r, az = rnd.slot(p, s, k)

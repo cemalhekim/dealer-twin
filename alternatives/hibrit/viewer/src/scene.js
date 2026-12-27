@@ -1,3 +1,5 @@
+import {attach} from './stack03.js';
+const sorting=typeof H03!=='undefined' && H03;
 import {retrofit} from './console02.js';
 const nextCell = typeof H02 !== 'undefined' && H02;
 // Static scene and the moving machine. World units are metres, z is up, players sit on the +y side.
@@ -150,7 +152,7 @@ const pill = (L, r0, r1, h, mat) => { const s = new THREE.Shape(), a = Math.asin
 function arcWall(R, d, a0, a1, h, mat) { const s = new THREE.Shape(); s.absarc(0, 0, R + d, a0, a1, false); s.absarc(0, 0, R, a1, a0, true); s.closePath(); const m = new THREE.Mesh(new THREE.ExtrudeGeometry(s, { depth: h, bevelEnabled: false, curveSegments: 64 }), mat); m.castShadow = true; return m; }
 
 function label() {
-  const c = document.createElement('canvas'); c.width = 768; c.height = 96; const g = c.getContext('2d'); g.fillStyle = '#23272e'; g.font = '700 66px "Segoe UI",system-ui,sans-serif'; g.textBaseline = 'middle'; g.fillText(nextCell ? 'H02' : 'HİBRİT', 20, 50); g.fillStyle = '#1fa39a'; g.fillRect(280, 44, 460, 12);
+  const c = document.createElement('canvas'); c.width = 768; c.height = 96; const g = c.getContext('2d'); g.fillStyle = '#23272e'; g.font = '700 66px "Segoe UI",system-ui,sans-serif'; g.textBaseline = 'middle'; g.fillText(sorting ? 'H03' : nextCell ? 'H02' : 'HİBRİT', 20, 50); g.fillStyle = '#1fa39a'; g.fillRect(280, 44, 460, 12);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return new THREE.Mesh(new THREE.PlaneGeometry(.24, .03), new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: .5 }));
 }
 export function buildMachine(scene) {
@@ -196,5 +198,6 @@ export function buildWorld(canvas) {
   const rim = new THREE.DirectionalLight(0xa9c8ff, .7); rim.position.set(1.6, -1.6, 1.4); scene.add(rim);
   const floor = new THREE.Mesh(new THREE.CircleGeometry(7, 64), std(0x171b21, .85)); floor.position.z = -.815; floor.receiveShadow = true; scene.add(floor);
   buildTable(scene); const machine = buildMachine(scene);
+  if(sorting) machine.stack=attach(scene,{box,cyl,M,std});
   return { renderer, scene, machine };
 }

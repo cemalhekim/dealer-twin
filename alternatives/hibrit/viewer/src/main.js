@@ -1,3 +1,4 @@
+import {schedule} from './stack03.js';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { M, buildWorld, buildShoe, pol, SEATS, DEG } from './scene.js';
@@ -22,7 +23,13 @@ function load(k) {
   o.group = new THREE.Group(); o.group.visible = false; o.cards.forEach(c => o.group.add(c.mesh)); scene.add(o.group);
   if (r.shoe) { o.shoe = new Float32Array(raw(r.shoe)); o.shoe2 = new Float32Array(raw(r.shoe2)); }
   o.roll = new Float32Array(o.n); for (let i = 1; i < o.n; i++) o.roll[i] = o.roll[i - 1] + Math.abs(o.arm[i * o.w + 6]) / o.fps;
-  o.T = (o.n - 1) / o.fps; return loaded[k] = o;
+  o.T = (o.n - 1) / o.fps; if(r.plan){
+    o.jobs=schedule(r.plan,o.T);
+    const flip=o.jobs.find(q=>q.flip);
+    o.phases=[...o.phases.map(p=>p[2]==='Kartlar kutuda'?[p[0],p[1],'Tepsi']:p),[o.T,'sort','İstifleme'],...(flip?[[flip.turn,'flip','Çevirme']]:[]),[o.jobs.at(-1).stacked,'done','Hazır']];
+    o.T=o.jobs.at(-1).end+.6;
+  }
+  return loaded[k] = o;
 }
 let S = null, t = 0, playing = false, speed = 1, cam = 'genel', clearShell = false;
 
@@ -32,6 +39,10 @@ const CAMS = { genel: ['Genel', V(-1.35, 1.95, 1.60), V(0, .17, 0)], ust: ['Üst
 if (D.results.h02) {
   CAMS.kutu = ['Arka kutu', V(1.55,-1.23,.84), V(.41,0,-.04)];
   CAMS.kanat = ['Kanat', V(.16,.76,.20),V(.01,.4,.02)];
+}
+if(D.results.h03){
+ CAMS.istif=['İstif',V(.64,-.79,.65),V(.63,-.225,-.16)];
+ CAMS.kaset=['Kaset',V(1.055,-.362,.045),V(.842,-.228,-.118)];
 }
 function setCam(k) {
   cam = k; document.querySelectorAll('#cams button').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === k));
@@ -58,6 +69,14 @@ function pose() {
     K.shoe.visible = false; dockA.visible = false; [[S.shoe, spareA], [S.shoe2, spareB]].forEach(([a, m]) => { m.visible = true; const g = j => a[i * 7 + j] * (1 - u) + a[Math.min(S.n - 1, i + 1) * 7 + j] * u; m.position.set(g(0), g(1), g(2)); m.quaternion.set(g(4), g(5), g(6), g(3)).normalize(); });
   } else { K.shoe.visible = true; dockA.visible = true; spareA.visible = spareB.visible = false; }
   hud(i, v);
+  if(K.stack){
+    const status=K.stack(S,t);
+    if(status){
+      $('phase').textContent=status.phase+' · '+status.count+' / '+S.jobs.length;
+      $('live').textContent='İstifleme · hareket planı  /  '+nf(t-S.jobs[0].begin)+' s';
+      $('tag').hidden=true;
+    }
+  }
 }
 function hud(i, v) {
   const t0 = S.r.t_start ?? S.r.metrics.t0 ?? S.phases[0][0]; const tt = t - t0;
@@ -93,12 +112,12 @@ Object.keys(NAMES).forEach(k => btn('scen', k, NAMES[k], () => scen(k)));
 Object.entries(CAMS).forEach(([k, v]) => btn('cams', k, v[0], () => { setCam(k); if (k === 'kesit' && !clearShell) shell(true); dirty = true; }));
 { const l = document.createElement('label'), c = document.createElement('input'); c.type = 'checkbox'; c.id = 'sh'; l.append(c, 'Şeffaf gövde'); c.addEventListener('change', () => shell(c.checked)); $('cams').append(l); }
 function shell(v) { clearShell = v; $('sh').checked = v; K.shell.visible = M.cover.visible = !v; dirty = true; }
-[[1, '1×'], [.5, '½×'], [.2, '⅕×'], [.05, '1/20×']].forEach(([s, n]) => btn('speed', s, n, () => { speed = s; press('speed', s); }));
+[...(D.results.h03?[[8,'8×'],[4,'4×']]:[]),[1, '1×'], [.5, '½×'], [.2, '⅕×'], [.05, '1/20×']].forEach(([s, n]) => btn('speed', s, n, () => { speed = s; press('speed', s); }));
 $('play').addEventListener('click', () => { if (!playing && t >= S.T - .02) t = 0; setPlay(!playing); });
 addEventListener('keydown', e => { if (e.target.closest('input,button,summary') && e.code === 'Space') return; if (e.code === 'Space') { e.preventDefault(); $('play').click(); } if (e.code === 'ArrowRight' || e.code === 'ArrowLeft') { setPlay(false); t = Math.max(0, Math.min(S.T, t + (e.code === 'ArrowRight' ? .02 : -.02))); dirty = true; } });
 const P = panels(D), tab = k => { press('tabs', k); $('body').innerHTML = P[k][1]; $('body').scrollTop = 0; };
 Object.entries(P).forEach(([k, v]) => btn('tabs', k, v[0], () => tab(k)));
-$('body').addEventListener('click', e => { const g = e.target.closest('[data-t]'); if (g) { if (S.k !== 'round') scen('round'); t = +g.dataset.t; setPlay(false); dirty = true; } });
+$('body').addEventListener('click', e => { const g = e.target.closest('[data-t]'); if (g) { const which=g.dataset.scene||'round';if(S.k!==which)scen(which);if(g.dataset.cam)setCam(g.dataset.cam); t = +g.dataset.t; setPlay(false); dirty = true; } });
 const tipOn = e => { const g = e.target.closest?.('[data-tip]'), T = $('tip'); if (!g) { T.style.display = 'none'; return; } T.textContent = g.dataset.tip; T.style.display = 'block'; T.style.left = Math.min(innerWidth - T.offsetWidth - 8, e.clientX + 12) + 'px'; T.style.top = e.clientY - T.offsetHeight - 10 + 'px'; };
 addEventListener('pointermove', tipOn); addEventListener('pointerdown', tipOn);
 
@@ -114,7 +133,7 @@ function loop(now) {
   if (!window.__still) requestAnimationFrame(loop);
 }
 new ResizeObserver(size).observe($('c').parentElement);
-size(); scen('round', !location.hash.includes('still')); setCam('genel'); press('speed', 1); tab('sonuc');
+size(); scen(D.results.h03?'full':'round', !location.hash.includes('still')); setCam(D.results.h03?'istif':'genel'); press('speed', 1); tab('sonuc');
 window.__view = (o) => { window.__still = true; if (o.s) scen(o.s, false); if (o.cam) setCam(o.cam); if (o.shell != null) shell(o.shell); if (o.tab) tab(o.tab); setPlay(false); t = o.t ?? t; size(); draw(); return { calls: renderer.info.render.calls, tris: renderer.info.render.triangles }; };
 window.__world = { scene, K, get S() { return S; }, camera };
 requestAnimationFrame(loop);
