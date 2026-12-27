@@ -27,8 +27,15 @@ To regenerate the views, install the locked packages with `(cd gripper3d && npm 
 
 ## Proposal typography and targets
 
-The [challenge page](https://challenge.arriselive.com/) uses Mona Sans at weight 800 for display type, 600 for requirement headings and Geist Sans for copy. The 1440 px desktop view uses 56/64 px section headings and 15/22 px requirement text. This A4 version uses 24 pt headings with −0.03 em tracking, 13 pt subheads and 10.1 pt body copy. Geist Mono labels mark page and simulation details. The print palette uses #111111, #515154, #D2D2D7 and #FF4B2B. Green is reserved for a supported simulation result. The proposal does not include the organiser’s logo or website controls.
+The [challenge page](https://challenge.arriselive.com/) uses Mona Sans at weight 800 for display type, 600 for requirement headings and Geist Sans for copy. The 1440 px desktop view uses 56/64 px section headings and 15/22 px requirement text. This A4 version uses 24 pt headings with −0.03 em tracking, 13 pt subheads and 10.1 pt body copy. Geist Mono labels mark page and simulation details. The print palette uses #111111, #515154, #D2D2D7 and #FF4B2B. Green denotes a numeric comparison of a simulation result or an explicit design budget. The proposal does not include the organiser’s logo or website controls.
 
 The original variable fonts in fonts/ come from Google Fonts [Mona Sans](https://github.com/google/fonts/tree/main/ofl/monasans), [Geist](https://github.com/google/fonts/tree/main/ofl/geist) and [Geist Mono](https://github.com/google/fonts/tree/main/ofl/geistmono). Their SIL Open Font Licenses are adjacent to the fonts. FontTools instantiates the weights in memory for PDF embedding.
 
 The deal result uses the maximum over all 127 seat masks at the same settings as the fastest full table. It covers the opening only. For the earlier cleanup measurement and its start and stop markers see [timing audit](../review/requirements.md). The manual shoe change remains untimed.
+
+### Scope of the three checks
+
+Run `python engineering/tabletop/checks.py` to reproduce the bin check and the manual service allocation. Check marks compare the stated model or budget to the requested threshold. Hardware and full-cycle acceptance remain outstanding.
+
+- The earlier 04-S replay starts cleanup after one second of positioning during payout. The logged dump marker is 4.741 s later (5.741 s after the last release). Project all 19 oriented card boxes onto the discard box axes at 100 Hz with the same 50 micrometre contact allowance as physics/run_scenario.py. At 4.54 s, 17 pass the test. From 4.59 s onward all 19 pass. Use the later dump marker because the gate still has to close. The new feeder needs a clearance test.
+- The shoe change is a proposed allocation, with a preloaded spare and an operator already at the table. Allocate 2 s to stop and unlock, 20 s to remove and replace, and 3 s for verification and restart. Allow 380 ms to replenish, 130 ms to advance and 10 ms to settle. This adds to 25.52 s. The first three allowances are unmeasured design choices. No result from another mechanism is used. Time repeated stop-to-ready swaps including any staff response delay before claiming performance.

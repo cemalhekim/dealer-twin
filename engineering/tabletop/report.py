@@ -2,6 +2,7 @@
 
 from pathlib import Path
 import csv
+from checks import cleanup, swap_budget
 from reportlab.pdfgen.canvas import Canvas
 from reportlab.lib.colors import HexColor
 from reportlab.lib.pagesizes import A4
@@ -185,11 +186,13 @@ def status(y, title, value, passed=False):
     text(right + col - 4, y, value, 10.3, True, color, True)
 
 
+_, _, dump = cleanup()
+swap = swap_budget(int(best["replenish_ms"]))
 text(right, 112, "Our targets", 13, True)
-text(right + col, 112, "SIMULATION STATUS", 8.5, True, gray, True)
-status(135, "Max. deal interval", f"{worst} ms < 650 ms", True)
-status(159, "Shoe change", "Untimed  /  target < 30 s")
-status(183, "Table cleanup", "Unverified  /  target < 5 s")
+text(right + col, 112, "MODEL & BUDGET CHECKS", 8.5, True, gray, True)
+status(135, "Max. deal interval", f"{worst} ms < 650 ms", worst < 650)
+status(159, "Shoe change budget", f"{swap:.2f} s < 30 s", swap < 30)
+status(183, "Table cleanup", f"{dump:.2f} s < 5 s", dump < 5)
 for y in (119, 143, 167, 191):
     c.setStrokeColor(HexColor(rule))
     c.setLineWidth(0.55)
@@ -260,8 +263,8 @@ section(
 section(
     right,
     701,
-    "What the cleanup time covers",
-    "An earlier 19-card simulation took 4.74 s from sweep start to the dump signal, or 5.74 s from the last card release. The arm moved into position during payout. Full reset time remains unverified.",
+    "Table cleanup in the 19-card replay",
+    "The earlier simulation includes collection and unloading. The arm moves into position during payout. From cleanup start to gate closure and the dump signal, all 19 cards reach the box in 4.74 s. Full reset is a separate test.",
     781,
 )
 c.showPage()
@@ -339,8 +342,8 @@ section(
 section(
     right,
     593,
-    "Reset for the next hand",
-    "An operator checks the discard count against the deal log. Time the shoe change from the stop command through manual replacement, ID verification and the first card ready for pickup.",
+    "Shoe change budget (untested)",
+    "With an operator and spare shoe ready, allow 2 s to stop, 20 s to swap, 3 s for ID checks and restart, and 0.52 s to feed the first card. This is a planning estimate, not a measured time.",
     666,
 )
 
@@ -356,7 +359,7 @@ section(
     right,
     701,
     "Prototype checks",
-    "Hardware tests must confirm the opening pace, pickup and reveal with worn cards. Repeat cleanup with the raised feeder and time it until the table is ready. Check privacy from every camera.",
+    "Time the manual shoe change and full reset with the new feeder. Check the discard count against the deal log. Test speed, grip and reveal with worn cards and verify privacy from every camera.",
     780,
 )
 c.showPage()
