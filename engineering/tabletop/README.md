@@ -2,11 +2,11 @@
 
 [Two-page proposal](../../output/pdf/ASTRA-04S.pdf) · [Feeder section](../../output/pdf/feeder.svg) · [Table plan](../../output/pdf/layout.svg)
 
-The proposed removable eight-deck shoe, covered buffer, selective turn cassette and pickup pocket sit above the felt. A face-up supply lets ordinary cards pass straight through. The cassette turns the dealer's second card before it reaches the exposed pocket. The original on-table reveal and scoop are retained. The drawings are schematic. This design study leaves the earlier 3D scenes unchanged.
+The proposed removable eight-deck shoe, covered buffer, selective turn cassette and pickup pocket sit above the felt. A face-up supply lets ordinary cards pass straight through. The cassette turns the dealer's second card before it reaches the exposed pocket. The original on-table reveal and scoop are retained. The PDF uses selectable labels over the 3D images. The separate SVGs are reference drawings only. This design study leaves the earlier 3D scenes unchanged.
 
 ## Reproduce from the repository root
 
-Use a Python 3.13 environment with NumPy and MuJoCo for the simulation imports, ReportLab 5.2.0 and svglib 2.6.0 for the PDF.
+Use a Python 3.13 environment with NumPy and MuJoCo for the simulation imports, ReportLab 5.2.0 for the PDF.
 
 ```sh
 python engineering/tabletop/clock.py
