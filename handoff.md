@@ -1,5 +1,7 @@
 # ASTRA / Dealer Twin — Proje devir belgesi
 
+[Caner’in tasarımları ve bağımsız performans incelemesi](engineering/caner-review.md) · [Sekiz tasarım tek HTML](alternatives/hibrit/ana-goruntuleyici/ROBOT-KRUPIYE.html)
+
 [Güncel tasarım raporu](engineering/astra-04.md) · [Kart bazlı deneyler](engineering/deal-sweep.csv) · [SCARA seçimi](engineering/scara.md)
 
 **ASTRA 04** · Stäubli TS2-80 ile iki düzen. Önerilen 04-S (mekik ve kapalı döner kaset) en yavaş kartı 530 ms'de, 16 kartı 7,43 s'de verir. 04-L (masa altı kaset ve asansör) 560 ms ve 7,39 s. Temizlik 4,74 s. Süreler simülasyondan gelir, donanımda doğrulanmadı. Önceki [ASTRA 03](engineering/central-feed.md), [ASTRA 02](engineering/slider.md) ile F3 ve CAD belgeleri tarihsel referanstır. Aşağıdaki Epson ve F3 bölümleri bu eski sürümleri anlatır.

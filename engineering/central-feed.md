@@ -6,7 +6,7 @@
 
 **Nominal simülasyonda 19 kartın tamamı 650 ms altında kaldı.** İlk kartın beslemesi dahil 16 kartın dağıtımı 14,91 saniyeden 9,78 saniyeye indi. Kazanç 5,13 saniye (%34,4). En uzun aralık 630 ms. Bu deney, planlanan hareketlerle elde edilen süreyi gösterir. Gerçek motor, valf ve kartlarla çevrim ölçümü yapılmadı.
 
-[Oynatıcı](../out/exports/ASTRA-Blackjack.html) · [Tüm kartlar ve duyarlılık sonuçları](deal-sweep.csv) · [Yerleşim araştırması](plan-650ms.md)
+[Oynatıcı](../out/exports/ASTRA-03.html) · [Tüm kartlar ve duyarlılık sonuçları](deal-sweep-03.csv) · [Yerleşim araştırması](plan-650ms.md)
 
 Oynatıcıda **Kesit** düğmesi tablanın altını gösterir. **15 → 16** bölümünde kartın dönüşü 8,92–9,12 s arasında gerçekleşir. **Oyuncu** görünümünde tabla kapalıdır. **Deney raporu** her kartın süresini ve kontrol sonuçlarını içerir.
 

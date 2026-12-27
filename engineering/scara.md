@@ -2,9 +2,9 @@
 
 26 Aralık 2026 · [Hesap tablosu](scara.csv) · [Hesap kodu](../physics/scara_screen.py)
 
-**Seçim: Stäubli TS2-80, 400 mm Z, taban montajı, CS9 kontrolcü.** Bu masaya yetişen, çevrimi ve eklem hızları sürekli çalışma için yayımlanmış modeller arasında en hızlısı.
+**Seçim: Stäubli TS2-80, 400 mm Z, taban montajı, CS9 kontrolcü.** Yeterli hız ve çevrim verisi olan adaylar içinde taranan yerleşimlerde en düşük tahmini kart süresini verdi. TS2-100 ile fark sadece 3 ms.
 
-Önceki taramada TS2-100 seçilmişti çünkü taban ve alış noktası Epson'a göre sabitti. Yeni hesap her robota kendi en iyi tabanını, alış noktasını ve dirsek yönünü verir. Kol ivmesi de her robotun kendi katalog çevriminden (25–300–25 mm) hesaplanır.
+[Önceki taramada](https://github.com/cemalhekim/dealer-twin/blob/2fda132/engineering/scara.md) TS2-100 seçilmişti. İki taban konumunda aynı alış noktası ve aynı bilek izi kullanılmıştı. Yeni hesap her robota kendi en iyi tabanını, alış noktasını ve dirsek yönünü verir. Kol ivmesi de her robotun kendi katalog çevriminden (25–300–25 mm) hesaplanır.
 
 | Model | Katalog çevrimi | En yavaş kart | 16 kart | Not |
 |---|---:|---:|---:|---|
@@ -36,7 +36,7 @@ FANUC ve DENSO'dan satın almadan önce bu masanın yolu ve gerçek uç yüküyl
 | J3, 2,1 m/s | %38 (tüm turda %53) |
 | J4, 2.500°/s | %14 (tüm turda %22) |
 
-04-L aynı J1 ve J2 değerlerini, J4 için %56 kullanır. En uzak erişim 782,4 mm, robot sınırı 800 mm. 18 mm pay kurulum hatasını kaldırır ama masa ölçüsü büyürse TS2-100 gerekir. J4 ataleti en çok 0,10 kg·m². Süpürgeli uç takım tartılmadan bu seçim kesin sipariş değildir.
+04-L aynı J1 ve J2 değerlerini, J4 için %56 kullanır. En uzak erişim 782,4 mm, robot sınırı 800 mm. 17,6 mm radyal pay için kurulum toleransları ayrıca doğrulanmalı. J4 ataleti en çok 0,10 kg·m². Süpürgeli uç takım tartılmadan bu seçim kesin sipariş değildir.
 
 ## Tekrar
 

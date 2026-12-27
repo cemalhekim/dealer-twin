@@ -2,18 +2,18 @@
 
 26 Aralık 2026 · 7 oyuncu · 19 kart · yalnızca simülasyon
 
-**İki düzende de 19 kartın tamamı 650 ms altında.** Önerilen 04-S en yavaş kartı 530 ms'de verir ve ilk 16 kartı 7,43 s'de bitirir.
+**Komut anından ölçünce iki düzende de 19 kart 650 ms altında.** 04-S ilk kartı 450 ms’de verir. İlk yüklemeyi de sayarsak 230 + 450 = 680 ms olur. 04-L boş başlangıçta 560 ms sürer. [Bağımsız kontrol](caner-review.md). Önerilen 04-S en yavaş kartı 530 ms'de verir ve ilk 16 kartı 7,43 s'de bitirir.
 
 | | Yüklenen hal | Repo, ASTRA 03 | **04-S mekik** | **04-L asansör** |
 |---|---:|---:|---:|---:|
 | Robot | Epson GX10-C | Epson GX10-C | TS2-80 | TS2-80 |
-| En yavaş kart, hedef < 650 ms | 1.170 ms | 630 ms, katalog ivmesiyle 710 ms | **530 ms** | **560 ms** |
-| 16 kart, ilk hazırlık dahil | 14,64 s | 9,78 s, katalog ivmesiyle 10,64 s | **7,43 s** | **7,39 s** |
+| En yavaş kart, hedef < 650 ms | 1.170 ms | 630 ms, 52 m/s² varsayımıyla 710 ms | **530 ms** | **560 ms** |
+| 16 kart, ilk hazırlık dahil | 14,64 s | 9,78 s, 52 m/s² varsayımıyla 10,64 s | **7,43 s** | **7,39 s** |
 | Oyun içi ek kart | – | – | 340–410 ms | 460–520 ms |
 | Temizlik, hedef < 5 s | 4,98 s | 4,98 s | 4,74 s | 4,74 s |
 | Kapalı kart görüş denetimi | Kaldı | Geçti | Geçti | Geçti |
 
-Her iki eski sürüm uç ivmesini 100 m/s² varsaydı. Epson'un katalog çevrimi (0,37 s) yaklaşık 52 m/s² gerektirir. Repo sürümü bu değerle 650 ms sınırını geçemez. Yeni düzenlerde TS2-80'in 0,30 s çevriminden çıkan 84 m/s² kullanılır.
+Her iki eski sürüm uç ivmesini 100 m/s² varsaydı. Epson'un katalog çevriminden (0,37 s) 20 ms örtüşmeyen süre varsayımıyla yaklaşık 52 m/s² tahmin edildi. Bu varsayım üretici ivme sınırı olarak kullanılamaz. Repo sürümü bu değerle 650 ms sınırını geçemez. Yeni düzenlerde TS2-80'in 0,30 s çevriminden çıkan 84 m/s² kullanılır.
 
 ## Değişenler
 
@@ -45,7 +45,7 @@ Kol ivmesi varsayılanın %60'ına düşse de hedef tutar.
 
 04-S kasetinin temas modeli 30 koşulda denendi (sürtünme 0,20–0,40, yay 0,15–0,30 N, iki zaman adımı). 30'u da geçti. En büyük temas örtüşmesi 0,129 mm. İlk denemede uç dayama teması 0,15 mm sınırını aştı. Dayamanın sayısal temas sertliği artırıldı. Bu bir model ayarıdır, malzeme ölçümü değildir.
 
-Oynatıcı montaj denetimi tüm karelerde geçti. En uzak erişim 782,4 mm (sınır 800 mm). Süpürge ile kutu arasındaki en küçük yatay boşluk yaklaşık 3,5 mm.
+Oynatıcı montaj denetimi tüm karelerde geçti. En uzak erişim 782,4 mm (sınır 800 mm). Önceki 3,5 mm boşluk değeri tekrarlanamadı. 04-S için örneklenmiş karelerde uç takım kutuları ile besleme kapağı arasındaki en küçük üç boyutlu mesafe 6,36 mm. Montaj toleransı ve dinamik esneme hesaba katılmadı.
 
 ## Sınırlar
 

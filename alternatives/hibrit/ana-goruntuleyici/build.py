@@ -1,9 +1,9 @@
 """python3 build.py : packs all viewers into one HTML file (gzip + base64, each opened on demand).
-A source written as branch:path in designs.json is read from that branch of origin (git fetch origin first)."""
-import base64, gzip, json, os, subprocess
+All viewer inputs are local to the checkout."""
+import base64, gzip, json, os
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
 def load(src):
-    return subprocess.run(['git', 'show', 'origin/' + src], check=True, capture_output=True).stdout if ':' in src else open('../' + src, 'rb').read()
+    with open('../' + src, 'rb') as f: return f.read()
 D = json.load(open('designs.json')); R = json.load(open('../out/rec_round.json')); m = R['metrics']; iv = []; prev = R['t_start']
 for l in R['lays']: iv.append(l['rest'] - (l['req'] if l['kind'] != 'initial' else prev)); prev = l['rest']
 D[0].update(slow=round(max(iv)*1e3), d16=m['deal16'], clean=m['clear'], shoe=f"{json.load(open('../out/rec_shoe.json'))['metrics']['total']:.2f} s".replace('.', ','))

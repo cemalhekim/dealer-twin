@@ -1,5 +1,7 @@
 # dealer-twin
 
+[Caner’in tasarımları ve bağımsız performans incelemesi](engineering/caner-review.md) · [Sekiz tasarım tek HTML](alternatives/hibrit/ana-goruntuleyici/ROBOT-KRUPIYE.html)
+
 > **Yalnızca simülasyon.** ASTRA 04 süreleri gerçek donanımda doğrulanmadı. [Sınırlar](engineering/astra-04.md#sınırlar).
 
 **[ASTRA 04 · Güncel tasarım ve karşılaştırma](engineering/astra-04.md)** · [SCARA seçimi](engineering/scara.md) · [Kart süreleri](engineering/deal-sweep.csv) · [Parça listesi](engineering/bom-astra04.psv)

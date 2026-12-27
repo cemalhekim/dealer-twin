@@ -53,6 +53,7 @@ ${row("Temizlik + boşaltma", fmt(`${tm.cleanup_total.toFixed(2)} s`, tm.cleanup
 const opening = cyc.slice(0,16).reduce((a,b)=>a+b,0);
 const cycleReport = integrated ? `<h2>Kart süreleri</h2>
 <p>İlk 16 kart <b>${opening.toFixed(2)} s</b>${tm.prep ? `, kasete ilk yükleme dahil <b>${(opening+tm.prep).toFixed(2)} s</b>` : ""}. Hedef 10,40 s.</p>
+${tm.prep ? `<p>İlk kart hazır kasetle ${Math.round(cyc[0]*1000)} ms sürer. Boş kasetten başlarsak ilk yüklemeyle birlikte <b>${Math.round((cyc[0]+tm.prep)*1000)} ms</b> sürer. Aşağıdaki süreler komut anından başlar.</p>` : ""}
 <table class="tm"><tr><th>Kart</th><th>Süre</th><th>Hedef</th><th></th></tr>
 ${cyc.map((v,i)=>row((i+1)+(i===0?" · ilk komut":i===15?" · kapalı":i>15?" · talep":""),fmt(Math.round(v*1000)+" ms",v<.65),"&lt; 650 ms")).join("")}
 </table><p>2–16 için ardışık bırakma aralıkları, diğerleri için komuttan bırakmaya geçen süre kullanılır. ${lift ? "İlk ve ek kartlara hazneden 250 ms besleme dahil." : "Sıradaki kart kapalı kasette bekler. Komut geldiğinde 130 ms'de yuvaya geçer."} Vakum 20 ms, bırakma 10 ms. Eksen hızları kataloğun en çok %90'ı. Uç ivmesi 84 m/s², katalogdaki 0,30 s çevrimden hesaplandı. Kontrolcü ve yük altında doğrulanmadı.</p>` : "";

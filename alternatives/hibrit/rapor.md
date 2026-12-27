@@ -10,6 +10,8 @@ ORBIT 01'in kart seren başlığı, hazır bir SCARA robot (Epson GX10-B 850) ve
 | Temizlik, 33 kart, tek geçiş | 5 s | 2,33 s |
 | İlk 16 kart | – | 5,66 s |
 
+> [Entegrasyon kontrolü](../../engineering/caner-review.md) sırasında örnek elde 546 ms ve 5,696 s ölçüldü. 33 kartta aynı başlangıçla bir kart kaldı. Yukarıdaki tablo orijinal kaydın sonuçlarını gösteriyor.
+
 ## Önerideki taslaktan fark
 
 İlk taslakta kartları ORBIT 01'in uzun bıçağı topluyordu. Bıçak SCARA'nın ucunda oyuncuların ve fişlerin üzerine taşıyordu, bu yüzden yerine TAMBUR 8'in yarım halkası geldi. 33 kartın temizliği iki geçişten tek geçişe, 4,13 saniyeden 2,33 saniyeye indi.

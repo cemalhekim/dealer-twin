@@ -22,7 +22,7 @@ const scoopBox = new Box3();
 const bin = new Box3(new Vector3(.385,-.045,0), new Vector3(.515,.115,.08));
 const partBox = new Box3();
 const overlaps = new Set();
-let minScoopZ = Infinity;
+let minScoopZ = Infinity, binGap = Infinity;
 // TS2-80: J1 ±180°, J2 ±155°, J4 ±500° about a flange zero set at commissioning.
 const limits = [180, 155, ARM.stroke * 1000, 500];
 const peaks = [0, 0, 0, 0];
@@ -30,7 +30,7 @@ const peaks = [0, 0, 0, 0];
 const hood = meta.layout === "slide" && new Box3(
   new Vector3(meta.origin[0] - .038, meta.origin[1] - .232, 0),
   new Vector3(meta.origin[0] + .038, meta.origin[1] - .0445, .038));
-let hoodGap = Infinity;
+let hoodGap = Infinity, scoopGap = Infinity;
 let wrist = 0,
   reach = 0;
 const wrap = (x) => Math.atan2(Math.sin(x), Math.cos(x));
@@ -57,6 +57,11 @@ for (const { b: poses, t } of frames) {
         if(!g.isMesh) return;
         partBox.setFromObject(g,true);
         if(bin.intersectsBox(partBox)) overlaps.add(t);
+        if (key === "scoop" || key === "trapdoor") {
+          const dx = Math.max(0, bin.min.x - partBox.max.x, partBox.min.x - bin.max.x);
+          const dy = Math.max(0, bin.min.y - partBox.max.y, partBox.min.y - bin.max.y);
+          binGap = Math.min(binGap, Math.hypot(dx, dy));
+        }
       });
     }
   }
@@ -65,9 +70,12 @@ for (const { b: poses, t } of frames) {
     b[key].traverse(g => {
       if (!g.isMesh) return;
       partBox.setFromObject(g, true);
-      if (partBox.max.x < hood.min.x || partBox.min.x > hood.max.x ||
-          partBox.max.y < hood.min.y || partBox.min.y > hood.max.y) return;
-      hoodGap = Math.min(hoodGap, partBox.min.z - hood.max.z);
+      const dx = Math.max(0, hood.min.x - partBox.max.x, partBox.min.x - hood.max.x);
+      const dy = Math.max(0, hood.min.y - partBox.max.y, partBox.min.y - hood.max.y);
+      const dz = Math.max(0, partBox.min.z - hood.max.z, hood.min.z - partBox.max.z);
+      hoodGap = Math.min(hoodGap, Math.hypot(dx, dy, dz));
+      if (key === "scoop" || key === "trapdoor") scoopGap = Math.min(scoopGap, Math.hypot(dx, dy));
+      if (dx || dy) return;
       assert(partBox.min.z > hood.max.z, `${key} hits the feeder hood at ${t}s`);
     });
   }
@@ -109,5 +117,10 @@ console.log(meta.robot + " maximum reach (mm)", reach * 1000, "axis peaks (deg,d
 
 if (meta.slider) console.log("Minimum scoop height during deal (mm)", minScoopZ * 1000);
 
-if (hood) console.log("Minimum tool clearance over the feeder hood (mm)", hoodGap * 1000);
+if (hood) {
+  assert(Number.isFinite(hoodGap) && Number.isFinite(scoopGap) && hoodGap > 0);
+  console.log("Minimum tool / hood AABB separation (mm)", hoodGap * 1000);
+  console.log("Minimum scoop / hood XY separation (mm)", scoopGap * 1000);
+}
+if (Number.isFinite(binGap)) console.log("Minimum scoop / bin XY separation during deal (mm)", binGap * 1000);
 assert(!overlaps.size, `Bin interference at ${[...overlaps][0]}s`);

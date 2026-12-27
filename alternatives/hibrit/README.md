@@ -7,7 +7,7 @@
 - `out/`: ölçüm dosyaları (`kart-sureleri.csv`, `dayaniklilik.csv` ve ham JSON).
 - `karsilastirma/`: bütün tasarımların puanları ve maliyet tahmini.
 
-Diğer tasarımlar kendi dallarındadır: `orbit-01`, `tambur-8`, `akis-01`, `astra-04`, `astra-02-kanat` ve `main` (ASTRA 03).
+Diğer tasarımlar [karşılaştırma raporunda](../../engineering/caner-review.md) listeleniyor.
 
 ## Yeniden çalıştırma
 
@@ -22,5 +22,5 @@ python3 -m hibrit.tables        # farklı masalarda temizlik
 python3 -m hibrit.post          # deste yuvası direğinin açıklığı
 python3 -m hibrit.summary       # out/results.json ve CSV dosyaları
 cd viewer && npm ci && node build.mjs && cd ..
-git fetch origin && python3 ana-goruntuleyici/build.py   # öbür görüntüleyicileri kendi dallarından alır
+python3 ana-goruntuleyici/build.py   # depo içindeki sekiz yerel oynatıcıyı paketler
 ```

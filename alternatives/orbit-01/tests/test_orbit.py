@@ -27,12 +27,16 @@ def test_hold_down_plate_hides_the_hole_card():
     """A stiff card springs up after the face-down exit. Without the plate its face can be seen."""
     from orbit.cell import Cell
     from orbit.round import exposed
-    def seen(skirt):
-        p = P().with_(card_E=6.6e9, mu_guide=.12, skirt=skirt); r, f = slot(p, 7, 1); n = [0]
+    def seen(skirt, mu):
+        p = P().with_(card_E=6.6e9, mu_guide=mu, skirt=skirt); r, f = slot(p, 7, 1); n = [0]
         c = Cell(p, 1, enc_noise=5e-6); pa = Path(p, f + .55, .39); pa.wait(.04); tz = pa.lay(r, f, False, .8, theta=0.); pa.goto(f - .5, .39); pa.until(tz + .25)
         c.init(pa.array()); c.at(.01, c.prime, 0); c.feed(0, tz, .8, False)
         c.run(pa.t, hook=lambda c, t: n.__setitem__(0, n[0] + bool(tz - .12 < t < tz + .15 and exposed(c, 0)))); return n[0]
-    assert seen(False) > 0 and seen(True) == 0
+    # At mu=.12, the unguarded card can settle without exposing its face.
+    # Require protection at every value and a positive control within the sweep.
+    samples = [(mu, seen(False, mu), seen(True, mu)) for mu in (.10, .12, .16, .20, .22, .26)]
+    assert all(guarded == 0 for _, _, guarded in samples), samples
+    assert any(bare > 0 for _, bare, _ in samples), samples
 
 
 def move(a, ka, b, kb, ua=True, ub=True):
