@@ -1,0 +1,77 @@
+[
+  {
+    "case": "base 0.74 m/s",
+    "worst_ms": 500,
+    "opening": 5.5680000000000005,
+    "clear": 2.3230000000000004,
+    "left": 0,
+    "error_mm": 3.36,
+    "visible": 0,
+    "touched": [],
+    "faces": true,
+    "passed": true
+  },
+  {
+    "case": "stiff 0.74 m/s",
+    "worst_ms": 720,
+    "opening": 5.5280000000000005,
+    "clear": 2.325000000000001,
+    "left": 0,
+    "error_mm": 437.06,
+    "visible": 1,
+    "touched": [
+      2,
+      6
+    ],
+    "faces": false,
+    "passed": false
+  },
+  {
+    "case": "base 0.75 m/s",
+    "worst_ms": 506,
+    "opening": 5.5840000000000005,
+    "clear": 2.3210000000000015,
+    "left": 0,
+    "error_mm": 3.3,
+    "visible": 0,
+    "touched": [],
+    "faces": true,
+    "passed": true
+  },
+  {
+    "case": "stiff 0.75 m/s",
+    "worst_ms": 478,
+    "opening": 5.548,
+    "clear": 2.3210000000000015,
+    "left": 0,
+    "error_mm": 9.23,
+    "visible": 0,
+    "touched": [],
+    "faces": true,
+    "passed": true
+  },
+  {
+    "case": "base 0.76 m/s",
+    "worst_ms": 518,
+    "opening": 5.55,
+    "clear": 2.319000000000001,
+    "left": 0,
+    "error_mm": 3.5,
+    "visible": 0,
+    "touched": [],
+    "faces": true,
+    "passed": true
+  },
+  {
+    "case": "stiff 0.76 m/s",
+    "worst_ms": 503,
+    "opening": 5.548,
+    "clear": 2.325000000000001,
+    "left": 0,
+    "error_mm": 22.1,
+    "visible": 0,
+    "touched": [],
+    "faces": true,
+    "passed": false
+  }
+]

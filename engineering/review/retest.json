@@ -1,0 +1,78 @@
+[
+  {
+    "case": "Stiff 0.65 m/s",
+    "worst_ms": 500,
+    "opening": 5.51,
+    "clear": 2.3229999999999986,
+    "left": 0,
+    "error_mm": 177.97,
+    "visible": 0,
+    "touched": [
+      10
+    ],
+    "faces": true,
+    "passed": false
+  },
+  {
+    "case": "Stiff 0.7 m/s",
+    "worst_ms": 1780,
+    "opening": 5.54,
+    "clear": 2.3200000000000003,
+    "left": 0,
+    "error_mm": 1503.79,
+    "visible": 0,
+    "touched": [
+      6
+    ],
+    "faces": true,
+    "passed": false
+  },
+  {
+    "case": "Stiff 0.75 m/s",
+    "worst_ms": 478,
+    "opening": 5.548,
+    "clear": 2.3210000000000015,
+    "left": 0,
+    "error_mm": 9.23,
+    "visible": 0,
+    "touched": [],
+    "faces": true,
+    "passed": true
+  },
+  {
+    "case": "Lip -0.15 mm",
+    "worst_ms": 506,
+    "opening": 5.596,
+    "clear": 2.315999999999999,
+    "left": 0,
+    "error_mm": 3.45,
+    "visible": 0,
+    "touched": [],
+    "faces": true,
+    "passed": true
+  },
+  {
+    "case": "Lip 0 mm",
+    "worst_ms": 506,
+    "opening": 5.596,
+    "clear": 2.315999999999999,
+    "left": 0,
+    "error_mm": 3.45,
+    "visible": 0,
+    "touched": [],
+    "faces": true,
+    "passed": true
+  },
+  {
+    "case": "Lip 0.1 mm",
+    "worst_ms": 506,
+    "opening": 5.596,
+    "clear": 2.3179999999999996,
+    "left": 0,
+    "error_mm": 3.45,
+    "visible": 0,
+    "touched": [],
+    "faces": true,
+    "passed": true
+  }
+]

@@ -1,10 +1,12 @@
+import {retrofit} from './console02.js';
+const nextCell = typeof H02 !== 'undefined' && H02;
 // Static scene and the moving machine. World units are metres, z is up, players sit on the +y side.
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 
 export const DEG = Math.PI / 180;
 export const SEATS = [-69, -46, -23, 0, 23, 46, 69];
-const SEAT_R = 0.64, DEALER_R = 0.40, SLOT = [.330, .710, -.150, 0], BASE = [0, -.13], L1 = .45, L2 = .40, RING = .1865, RH = .038;      // same numbers as hibrit/cell.py
+const SEAT_R = 0.64, DEALER_R = 0.40, SLOT = [.330, .710, -.150, 0], BASE = [0, -.13], L1 = nextCell ? .38 : .45, L2 = nextCell ? .42 : .40, RING = .1865, RH = .038;      // same numbers as hibrit/cell.py
 const T0 = -0.030, ZB = 0.052, RB = 0.040, BEND = 70 * DEG, W = 0.092;      // channel, same numbers as orbit/params.py
 export const pol = (r, a, z = 0) => new THREE.Vector3(r * Math.sin(a), r * Math.cos(a), z);
 const inArm = (t, r, a) => new THREE.Vector2(t * Math.cos(a) + r * Math.sin(a), -t * Math.sin(a) + r * Math.cos(a));
@@ -65,6 +67,8 @@ function uvFlat(g) {
 function rectHole(t0, t1, r0, r1, a) { const p = new THREE.Path(); [[t0, r0], [t1, r0], [t1, r1], [t0, r1]].forEach(([t, r], i) => { const v = inArm(t, r, a); p[i ? 'lineTo' : 'moveTo'](v.x, v.y); }); p.closePath(); return p; }
 
 function buildTable(scene) {
+  if(nextCell) retrofit(scene,{outline,box,cyl,M,std,uvFlat,feltTexture});
+  else {
   const top = outline(.97, .60), rq = g => { const p = new THREE.Path(); [[0, 2], [1, 2], [1, 3], [0, 3]].forEach(([a, b], i) => p[i ? 'lineTo' : 'moveTo'](SLOT[a] + (a ? g : -g), SLOT[b] + (b > 2 ? g : -g))); p.closePath(); return p; }; top.holes.push(rq(0));
   const felt = new THREE.Mesh(uvFlat(new THREE.ShapeGeometry(top, 48)), new THREE.MeshStandardMaterial({ map: feltTexture(), roughness: .95 }));
   felt.position.z = -.0002; felt.receiveShadow = true; scene.add(felt);
@@ -77,13 +81,14 @@ function buildTable(scene) {
   const cx = (SLOT[0] + SLOT[1]) / 2, cy = (SLOT[2] + SLOT[3]) / 2, w = SLOT[1] - SLOT[0], d = SLOT[3] - SLOT[2], bin = new THREE.Group();
   bin.add(box(w, d, .004, M.pit, cx, cy, -.212), box(w, .003, .205, M.pit, cx, SLOT[2] - .002, -.108), box(w, .003, .205, M.pit, cx, SLOT[3] + .002, -.108), box(.003, d, .205, M.pit, SLOT[0] - .002, cy, -.108), box(.003, d, .205, M.pit, SLOT[1] + .002, cy, -.108));
   bin.traverse(o => { o.castShadow = false; }); const e = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.PlaneGeometry(w, d)), new THREE.LineBasicMaterial({ color: 0x1fa39a })); e.position.set(cx, cy, .0006); scene.add(bin, e);
+  }
   // chips
   const cols = [0xc8413b, 0x2f8f63, 0x2b62c4, 0xe0a030, 0x7a4cc0];
   SEATS.forEach((d, i) => { const p = pol(.835, d * DEG); for (let k = 0; k < 2 + (i * 5) % 4; k++) { const c = cyl(.0195, .0033, std(cols[(i + (k >> 1)) % 5], .5), p.x + .0006 * ((k * 7) % 3 - 1), p.y, .0017 + k * .0034, 'z', 32); scene.add(c); const e = cyl(.0125, .0034, std(0xf1efe9, .6), p.x + .0006 * ((k * 7) % 3 - 1), p.y, .00172 + k * .0034, 'z', 24); scene.add(e); } });
   // pocket of the turning plate, two shoe docks
-  const pk = new THREE.Mesh(new THREE.PlaneGeometry(.067, .088), M.pit); pk.position.set(-.0365, DEALER_R, -.0001); scene.add(pk);
+  if(!nextCell){ const pk = new THREE.Mesh(new THREE.PlaneGeometry(.067, .088), M.pit); pk.position.set(-.0365, DEALER_R, -.0001); scene.add(pk); }
   // one post carries both docks; it stands where neither the ring nor the head ever passes (checked with post.py)
-  const px = -.126, py = -.168; scene.add(box(.028, .034, .137, M.dark, px, py, .0685), box(.070, .076, .006, M.dark, px, py, .003));
+  const px = -.126, py = -.168; scene.add(box(.028, .034, .137, M.dark, px, py, .0685), box(.070, .076, .006, M.dark, nextCell ? px-.015 : px, py, .003));
   for (const a of [-128, -154]) {
     const g = new THREE.Group(), t = -a * DEG; g.rotation.z = t; g.add(box(.040, .058, .046, M.dark, .030, .370, .112), box(.040, .006, .040, M.accent, .030, .4005, .112)); scene.add(g);
     const ex = .030 * Math.cos(t) - .362 * Math.sin(t), ey = .030 * Math.sin(t) + .362 * Math.cos(t), beam = box(Math.hypot(ex - px, ey - py), .024, .040, M.dark, (ex + px) / 2, (ey + py) / 2, .112); beam.rotation.z = Math.atan2(ey - py, ex - px); scene.add(beam);
@@ -145,7 +150,7 @@ const pill = (L, r0, r1, h, mat) => { const s = new THREE.Shape(), a = Math.asin
 function arcWall(R, d, a0, a1, h, mat) { const s = new THREE.Shape(); s.absarc(0, 0, R + d, a0, a1, false); s.absarc(0, 0, R, a1, a0, true); s.closePath(); const m = new THREE.Mesh(new THREE.ExtrudeGeometry(s, { depth: h, bevelEnabled: false, curveSegments: 64 }), mat); m.castShadow = true; return m; }
 
 function label() {
-  const c = document.createElement('canvas'); c.width = 768; c.height = 96; const g = c.getContext('2d'); g.fillStyle = '#23272e'; g.font = '700 66px "Segoe UI",system-ui,sans-serif'; g.textBaseline = 'middle'; g.fillText('HİBRİT', 20, 50); g.fillStyle = '#1fa39a'; g.fillRect(280, 44, 460, 12);
+  const c = document.createElement('canvas'); c.width = 768; c.height = 96; const g = c.getContext('2d'); g.fillStyle = '#23272e'; g.font = '700 66px "Segoe UI",system-ui,sans-serif'; g.textBaseline = 'middle'; g.fillText(nextCell ? 'H02' : 'HİBRİT', 20, 50); g.fillStyle = '#1fa39a'; g.fillRect(280, 44, 460, 12);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return new THREE.Mesh(new THREE.PlaneGeometry(.24, .03), new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: .5 }));
 }
 export function buildMachine(scene) {
@@ -156,8 +161,14 @@ export function buildMachine(scene) {
   const l2 = new THREE.Group(); l2.position.x = L1; l1.add(l2); const p2 = pill(L2, .068, .050, .085, M.white); p2.position.z = .370; const p3 = pill(.33, .052, .040, .060, M.white); p3.position.set(.03, 0, .466); l2.add(p2, p3, cyl(.052, .010, M.accent, L2, 0, .364));
   b.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[0, -.09, .16], [0, -.13, .38], [0, -.05, .56], [0, 0, .60]].map(a => new THREE.Vector3(...a))), 40, .011, 12), M.rubber), cyl(.018, .05, M.dark, 0, 0, .60));
   l1.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[0, 0, .61], [.14, 0, .68], [.33, 0, .67], [L1, 0, .58]].map(a => new THREE.Vector3(...a))), 48, .011, 12), M.rubber));
+  if(nextCell){
+    // Sleeve bridges the elbow cover and the cable entry.
+    l1.add(cyl(.019,.080,M.rubber,L1,0,.548),cyl(.024,.014,M.steel,L1,0,.526));
+    l2.add(cyl(.046,.032,M.dark,L2,0,.464),cyl(.028,.014,M.alu,L2,0,.487));
+    b.add(cyl(.068,.036,M.dark,0,0,.266));
+  }
   const quill = new THREE.Group(); quill.position.x = L2; l2.add(quill); quill.add(cyl(.0125, .46, M.steel, 0, 0, .400, 'z', 32), cyl(.018, .012, M.dark, 0, 0, .632));
-  const head = new THREE.Group(); quill.add(head); const h = buildHead(); head.add(h.g);
+  const head = new THREE.Group(); quill.add(head); if(nextCell) head.add(cyl(.024,.012,M.dark,0,0,.168)); const h = buildHead(); head.add(h.g);
   const shoe = buildShoe(1); shoe.position.set(.030, 0, .112); head.add(shoe);
   const finger = new THREE.Group(); finger.add(cyl(.004, .11, M.steel, 0, 0, .072, 'z', 16), box(.012, .054, .008, M.dark, 0, 0, .016)); for (const y of [-.022, .022]) { const e = new THREE.Mesh(new THREE.SphereGeometry(.006, 20, 14), M.accent); e.position.set(0, y, .006); finger.add(e); }
   finger.add(box(.040, .012, .010, M.dark, .018, 0, .125)); finger.position.x = -.105; finger.visible = false; head.add(finger);
@@ -169,6 +180,9 @@ export function buildMachine(scene) {
   for (const [x, y] of [[-.092, 0], [-.050, .098], [-.050, -.098]]) { if (x < -.05) { for (const q of [-.045, .045]) { blade.add(cyl(.0024, .080, M.steel, x, q, RH + .040, 'z', 12)); head.add(cyl(.0065, .044, M.alu, x, q, .134, 'z', 20)); } head.add(box(.030, .110, .006, M.dark, -.083, 0, .1545)); } else { blade.add(cyl(.0024, .080, M.steel, x, y, RH + .040, 'z', 12)); head.add(cyl(.0065, .044, M.alu, x, y, .134, 'z', 20), box(.026, .060, .006, M.dark, x, y * .76, .1575)); } }
   const paddle = new THREE.Group(); paddle.position.set(0, DEALER_R, 0); paddle.add(box(.063, .084, .002, M.dark, -.0365, 0, -.00095));
   for (const [x, y] of [[-.055, -.028], [-.055, .028], [-.018, -.028], [-.018, .028], [-.0365, 0]]) { const c = cyl(.007, .0003, M.accent, x, y, .0002, 'z', 24); c.castShadow = false; paddle.add(c); } scene.add(paddle);
+  if(nextCell) {
+    for(const y of [-.035,.035]) paddle.add(box(.006,.006,.0016,M.dark,-.0025,y,-.00095));
+  }
   return { l1, l2, quill, head, shoe, finger, blade, paddle, shell: h.shell, rollers: h.rollers, flap: h.flap };
 }
 

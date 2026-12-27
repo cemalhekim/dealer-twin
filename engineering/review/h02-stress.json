@@ -1,0 +1,118 @@
+{
+  "contact": [
+    {
+      "case": "Nominal",
+      "worst_ms": 506,
+      "opening": 5.596,
+      "clear": 2.3200000000000003,
+      "left": 0,
+      "error_mm": 3.45,
+      "visible": 0,
+      "touched": [],
+      "faces": true,
+      "passed": true
+    },
+    {
+      "case": "High stiffness",
+      "worst_ms": 478,
+      "opening": 5.596,
+      "clear": 2.324,
+      "left": 0,
+      "error_mm": 19.56,
+      "visible": 0,
+      "touched": [],
+      "faces": true,
+      "passed": false
+    },
+    {
+      "case": "Lip gap 0.15 mm",
+      "worst_ms": 506,
+      "opening": 5.596,
+      "clear": null,
+      "left": 16,
+      "error_mm": 3.45,
+      "visible": 0,
+      "touched": [],
+      "faces": true,
+      "passed": false
+    },
+    {
+      "case": "Low roller friction",
+      "worst_ms": 524,
+      "opening": 5.572,
+      "clear": 2.3179999999999996,
+      "left": 0,
+      "error_mm": 3.47,
+      "visible": 0,
+      "touched": [],
+      "faces": true,
+      "passed": true
+    },
+    {
+      "case": "Slippery felt",
+      "worst_ms": 530,
+      "opening": 5.5680000000000005,
+      "clear": 2.3119999999999994,
+      "left": 0,
+      "error_mm": 3.4,
+      "visible": 0,
+      "touched": [],
+      "faces": true,
+      "passed": true
+    },
+    {
+      "case": "Load +1 kg",
+      "worst_ms": 502,
+      "opening": 5.702,
+      "clear": 2.3260000000000005,
+      "left": 0,
+      "error_mm": 3.22,
+      "visible": 0,
+      "touched": [],
+      "faces": true,
+      "passed": true
+    },
+    {
+      "case": "65 percent torque proxy",
+      "worst_ms": 514,
+      "opening": 5.698,
+      "clear": 2.333,
+      "left": 0,
+      "error_mm": 3.16,
+      "visible": 0,
+      "touched": [],
+      "faces": true,
+      "passed": true
+    },
+    {
+      "case": "Line acceleration 10 m/s2",
+      "worst_ms": 622,
+      "opening": 7.2,
+      "clear": 2.3209999999999997,
+      "left": 0,
+      "error_mm": 3.79,
+      "visible": 0,
+      "touched": [],
+      "faces": true,
+      "passed": true
+    }
+  ],
+  "deal": {
+    "count": 4142,
+    "max": 587.0,
+    "p99": 514.0,
+    "over": 0
+  },
+  "demand": {
+    "count": 1177,
+    "max": 469.5,
+    "p99": 469.5,
+    "over": 0
+  },
+  "dealer": {
+    "count": 269,
+    "max": 426.5,
+    "p99": 426.5,
+    "over": 0
+  }
+}

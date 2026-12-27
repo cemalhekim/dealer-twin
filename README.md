@@ -1,5 +1,7 @@
 # dealer-twin
 
+**Hibrit 02 · Kesimsiz prototip adayı** · [Analiz ve açık riskler](engineering/review/README.md) · [İnteraktif 3D](out/exports/Hibrit-02.html) · [24 saniyelik video](out/exports/Hibrit-02.mp4)
+
 [48 saniyede sekiz mekanizma · MP4](out/exports/Dealer-Twin-8-Tasarim.mp4) · [Bölümler ve izleme rehberi](engineering/movie/README.md)
 
 [Caner’in tasarımları ve bağımsız performans incelemesi](engineering/caner-review.md) · [Sekiz tasarım tek HTML](alternatives/hibrit/ana-goruntuleyici/ROBOT-KRUPIYE.html)

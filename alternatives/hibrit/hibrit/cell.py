@@ -87,7 +87,7 @@ class Cell(oc.Cell):
                 for k in range(n + 1): u = k / n; s.at(t + k * .001, setz, a + (b - a) * u**3 * (10 - 15*u + 6*u*u))
         return super().run(T, rec, hook)
 
-def plan(p, react=.7, sweep_T=None):
+def plan(p, react=.7, sweep_T=None, *, reveal_wait=.30):
     slot = rnd.slot; lays, evs, ph = [], [], []; wait = lambda k: slot(p, k, 0)[1] - 30 * DEG
     pa = Path(p, wait(0), p.seat_r - .02); pa.wait(.5); ph.append((pa.t, 'deal', 'Dağıtım'))
     def lay(seat, k, up, req=None, kind='initial'):
@@ -101,7 +101,7 @@ def plan(p, react=.7, sweep_T=None):
     hands = {k: [k, k + 8] for k in range(7)}
     for seat, k, what in ((1, 2, 'Kart ister'), (2, 2, 'İkiye katlar')):
         pa.goto(wait(seat), .38); pa.wait(react); ph.append((pa.t, 'hit', f'{seat+1}. oyuncu: {what}')); hands[seat].append(len(lays)); lay(seat, k, True, pa.t, 'demand')
-    pa.goto(-48 * DEG, .38); pa.wait(react); t_rev = pa.t; ph.append((t_rev, 'reveal', 'Kapalı kart açılır')); evs.append((t_rev, 'reveal')); pa.wait(.30)
+    pa.goto(-48 * DEG, .38); pa.wait(react); t_rev = pa.t; ph.append((t_rev, 'reveal', 'Kapalı kart açılır')); evs.append((t_rev, 'reveal')); pa.wait(reveal_wait)
     ph.append((pa.t, 'draw', 'Krupiye kart çeker')); lay(7, 2, True, pa.t, 'dealer'); pa.goto(-60 * DEG, .38); pa.wait(react)
     t_c = pa.t; ph.append((t_c, 'clear', 'Masa toplanır')); down, t_s, t_e, up = pa.clearing(T=sweep_T)
     evs += [(down, 'blade', -LIFT - .010), (up, 'blade', UP)]; ph.append((t_e, 'empty', 'Kartlar kutuda')); pa.goto(wait(0), p.seat_r - .02); pa.wait(.2)

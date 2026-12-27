@@ -29,6 +29,10 @@ let S = null, t = 0, playing = false, speed = 1, cam = 'genel', clearShell = fal
 // ---------- cameras ----------
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const CAMS = { genel: ['Genel', V(-1.35, 1.95, 1.60), V(0, .17, 0)], ust: ['Üstten', V(0, .16, 2.75), V(0, .20, 0)], krupiye: ['Krupiye arkası', V(.45, -1.85, 1.35), V(0, .18, 0)], oyuncu: ['4. oyuncu', V(0, 1.55, .50), V(0, .35, 0)], takip: ['Takip'], kesit: ['Kesit'] };
+if (D.results.h02) {
+  CAMS.kutu = ['Arka kutu', V(1.55,-1.23,.84), V(.41,0,-.04)];
+  CAMS.kanat = ['Kanat', V(.16,.76,.20),V(.01,.4,.02)];
+}
 function setCam(k) {
   cam = k; document.querySelectorAll('#cams button').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === k));
   ctl.enabled = !['takip', 'kesit'].includes(k); camera.fov = k === 'kesit' ? 18 : 38; camera.updateProjectionMatrix();
@@ -61,7 +65,7 @@ function hud(i, v) {
   let p = null; for (const q of S.phases) if (t >= q[0] - 1e-6) p = q;
   let s = p ? p[2] : 'Hazır'; if (S.k === 'round' && p?.[1] === 'deal') { const n = S.lays.filter(l => l.kind === 'initial' && l.rest <= t).length; s += `: ${n} / 16 kart`; }
   $('phase').textContent = s;
-  $('live').textContent = `Başlık ${nf(S.speed[i], 1)} m/s · Robot torku %${nf(S.load[i], 0)} · Merdane ${nf(Math.abs(v), 1)} m/s`;
+  $('live').textContent = `Başlık ${nf(S.speed[i], 1)} m/s · ${D.results.h02 ? "Model yükü" : "Robot torku"} %${nf(S.load[i], 0)} · Merdane ${nf(Math.abs(v), 1)} m/s`;
   const tag = $('tag'); tag.hidden = true;
   if (S.lays && ['genel', 'ust', 'oyuncu', 'krupiye'].includes(cam)) {
     const l = S.lays.filter(l => l.rest <= t && t < l.rest + .45).pop();

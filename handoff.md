@@ -1,5 +1,7 @@
 # ASTRA / Dealer Twin — Proje devir belgesi
 
+**Hibrit 02 · Kesimsiz prototip adayı** · [Analiz ve açık riskler](engineering/review/README.md) · [İnteraktif 3D](out/exports/Hibrit-02.html) · [24 saniyelik video](out/exports/Hibrit-02.mp4)
+
 [Caner’in tasarımları ve bağımsız performans incelemesi](engineering/caner-review.md) · [Sekiz tasarım tek HTML](alternatives/hibrit/ana-goruntuleyici/ROBOT-KRUPIYE.html)
 
 [Güncel tasarım raporu](engineering/astra-04.md) · [Kart bazlı deneyler](engineering/deal-sweep.csv) · [SCARA seçimi](engineering/scara.md)
