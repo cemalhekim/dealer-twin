@@ -11,7 +11,7 @@ here = Path(__file__).resolve().parent
 out = here.parents[1] / "output/pdf"
 W, H = A4
 c = Canvas(str(out / "ASTRA-04S.pdf"), pagesize=A4, invariant=1)
-c.setTitle("Astra 04 S | Tabletop blackjack dealer")
+c.setTitle("Astra 04 S | Seven-seat blackjack automation proposal")
 c.setAuthor("Dealer Twin")
 ink = "#111111"
 gray = "#515154"
@@ -75,7 +75,12 @@ def frame(page, label):
     line(47)
     line(795)
     text(
-        38, 814, "ENGINEERING PROPOSAL     /     CONCEPT AND SIMULATION", 8, True, gray
+        38,
+        814,
+        "STUDIO AUTOMATION     /     SUPPLY AND COMMISSIONING PROPOSAL",
+        8,
+        True,
+        gray,
     )
     text(W - 38, 814, f"0{page}   /   02", 9, True, ink, True)
 
@@ -144,13 +149,13 @@ def paragraph(x, y, desc, limit):
         raise ValueError(desc)
 
 
-frame(1, "SYSTEM DESIGN")
+frame(1, "SCOPE OF SUPPLY")
 heading("Astra 04 S", " automated blackjack dealer.")
 section(
     left,
     112,
-    "Abstract",
-    "Astra 04 S uses one robot arm to deal physical cards to seven players and the dealer, reveal the hidden card and clear the table. A folding scoop shares the wrist with a suction cup, so the arm can switch tasks without changing tools.",
+    "Our offer",
+    "We will install and commission Astra 04 S on one of your existing blackjack tables. One arm deals real cards to any mix of seven seats, reveals the dealer’s hand and clears the felt. Your game server stays in control of play.",
     190,
 )
 rows = list(csv.DictReader((here / "timing.csv").open()))
@@ -188,18 +193,18 @@ def status(y, title, value, passed=False):
 
 _, _, dump = cleanup()
 swap = swap_budget(int(best["replenish_ms"]))
-text(right, 112, "Our targets", 13, True)
-text(right + col, 112, "MODEL & BUDGET CHECKS", 8.5, True, gray, True)
-status(135, "Max. deal interval", f"{worst} ms < 650 ms", worst < 650)
-status(159, "Shoe change budget", f"{swap:.2f} s < 30 s", swap < 30)
+text(right, 112, "Timing budgets", 13, True)
+text(right + col, 112, "BUDGET  /  LIMIT", 8.5, True, gray, True)
+status(135, "Max. opening interval", f"{worst} ms < 650 ms", worst < 650)
+status(159, "Shoe change", f"{swap:.2f} s < 30 s", swap < 30)
 status(183, "Table cleanup", f"{dump:.2f} s < 5 s", dump < 5)
 for y in (119, 143, 167, 191):
     c.setStrokeColor(HexColor(rule))
     c.setLineWidth(0.55)
     c.line(right, H - y, right + col, H - y)
 top = 221
-text(left, top - 11, "Overall   /   Player view", 13, True, ink)
-text(right, top - 11, "Card path   /   3D cutaway", 13, True, ink)
+text(left, top - 11, "Player view", 13, True, ink)
+text(right, top - 11, "Tabletop feeder   /   Cutaway", 13, True, ink)
 shot("player", left, top, col, col * 2 / 3)
 shot("feed", right, top, col, col * 2 / 3)
 for label, x, y, tx, ty in [
@@ -214,61 +219,61 @@ for label, x, y, tx, ty in [
 paragraph(
     left,
     404,
-    "In this earlier simulation, seven hands surround the dealer’s cards. The clear box on the left receives used cards. The cutaway shows the proposed feeder.",
+    "Players see their hands around the dealer’s cards. We will align the robot, discard box and card positions to your camera angles and keep the existing felt intact.",
     450,
 )
 paragraph(
     right,
     404,
-    "The eight-deck holder, or shoe, feeds a fixed pocket near the arm. The cover is removed to show a card turning. The tabletop feeder needs no slot through the felt.",
+    "The eight-deck shoe feeds a fixed pickup pocket. The tabletop unit needs no slot through the felt. The cutaway shows the enclosed card path with its cover removed.",
     450,
 )
 line(462)
 section(
     left,
     484,
-    "How the opening deal works",
-    "At a full table, each player gets one card before the dealer takes the eighth card face up. The arm repeats the circuit. Only the sixteenth card, the dealer’s second, arrives face down. The arm places it partly over the first.",
+    "Your game server calls each play",
+    "We will connect the controller to your studio software. It deals in seat order, supplies one card per hit or double and waits for the next authorised action. The dealer’s two cards arrive eighth and sixteenth at a full table.",
     562,
 )
 section(
     right,
     484,
-    "Separate one card at a time",
-    "A spring plate presses the face-up stack against a roller. The roller draws the bottom card into a waiting area called the buffer. A thickness sensor checks for two cards stuck together before a sliding guide advances the card.",
+    "One card per command",
+    "A spring plate holds the stack against the feed roller. The roller draws one card into a buffer while the arm delivers the previous card. A thickness sensor blocks double feeds before the next card reaches the pocket.",
     562,
 )
 section(
     left,
     588,
-    "Who directs the arm?",
-    "The game server selects the next seat. A Beckhoff controller running TwinCAT 3 coordinates feeding and pickup. The CS9 motion controller guides the Stäubli TS2-80 robot arm from the pocket to the selected seat and back.",
+    "Equipment and integration",
+    "We supply the Stäubli TS2-80 arm, CS9 motion controller, Beckhoff controls, vacuum tool, folding scoop and feeder. We will connect your card reader and shuffler interface and calibrate each landing position.",
     665,
 )
 section(
     right,
     588,
-    "Keep the dealer’s card private",
-    "Ordinary cards pass straight through the cassette. For the dealer’s second card, the cassette turns 180° under the cover. A sensor checks that the back faces up before the card slides out to the same pickup pocket.",
+    "Protecting the hidden card",
+    "An opaque cover shields the face-up stack and the entire path to the turn cassette. The cassette turns only the dealer’s second card. The feeder releases it into camera view only after a sensor confirms the back faces up.",
     665,
 )
 line(679)
 section(
     left,
     701,
-    "Deal time across 127 seat layouts",
-    f"With a {best['kg']} kg tool and one card ready, the longest opening interval was {worst} ms. We timed the first command to release, then each gap between releases. At seven seats, 16 cards took {int(best['opening_ms']) / 1000:.2f} s.",
+    "Opening pace for seven seats",
+    f"Our opening budget covers all 127 seat layouts. With the feeder primed, allow {int(best['opening_ms']) / 1000:.2f} s for 16 cards at a full table. We time the first command to release, then each gap between releases.",
     781,
 )
 section(
     right,
     701,
-    "Table cleanup in the 19-card replay",
-    "The earlier simulation includes collection and unloading. The arm moves into position during payout. From cleanup start to gate closure and the dump signal, all 19 cards reach the box in 4.74 s. Full reset is a separate test.",
+    "Cleanup includes unloading",
+    f"The arm moves into position during payout. The {dump:.2f} s budget starts on the clear command and ends with all 19 cards in the discard box and the gate closed. The controller checks the count before the next hand.",
     781,
 )
 c.showPage()
-frame(2, "ROBOT WRIST   /   SIMULATION")
+frame(2, "OPERATION AND HANDOVER")
 heading("How one arm ", "deals and clears the table.")
 
 
@@ -287,7 +292,7 @@ panel(
     113,
     "wrist",
     "01   Carry the card to the felt",
-    "One wrist carries both tools. At the feeder, a short slide lowers the suction cup to pick up a card. Here the arm is placing it on the felt. The scoop stays folded so its rollers clear the table.",
+    "The wrist carries both tools. A short slide lowers the suction cup to the card. The scoop folds clear of the playing surface, so the arm can deal and collect without a tool change.",
     "Folded scoop",
     14,
     142,
@@ -299,7 +304,7 @@ panel(
     113,
     "seal",
     "02   Release the card",
-    "This close-up shows the same placement. A vacuum switch checks that the Schmalz SUF 25 cup has a seal before the arm moves. At the target seat, the valve admits air to release the card.",
+    "A vacuum switch confirms the Schmalz SUF 25 cup has a seal before the arm moves. The cup releases the card close to the felt. A camera checks the landing position against the assigned seat.",
     "Vacuum cup",
     230,
     55,
@@ -335,15 +340,15 @@ line(572)
 section(
     left,
     593,
-    "Revealing the dealer’s card",
-    "The dealer’s hidden card overlaps the face-up card by 30 mm. After the players act, the cup lifts the lower card and draws it away. This tips the upper card over onto the felt, revealing its face.",
+    "Dealer check and reveal",
+    "Your server checks for dealer blackjack using the private card read. On its reveal command, the cup lifts the exposed edge of the face-up card. The 30 mm overlap tips the hidden card face up on the felt.",
     666,
 )
 section(
     right,
     593,
-    "Shoe change budget (untested)",
-    "With an operator and spare shoe ready, allow 2 s to stop, 20 s to swap, 3 s for ID checks and restart, and 0.52 s to feed the first card. This is a planning estimate, not a measured time.",
+    "Shoe change service",
+    "With your operator and a loaded spare at the table, we budget 2 s to stop, 20 s for the operator to swap shoes, 3 s to verify the ID and restart, and 0.52 s to present the first card.",
     666,
 )
 
@@ -351,15 +356,15 @@ line(678)
 section(
     left,
     701,
-    "When play pauses",
-    "A camera checks where each card lands. A double feed, failed pickup or misplaced card stops the next delivery. An operator compares the table with the last confirmed deal before restarting.",
+    "Recovery under studio control",
+    "A missed pickup, wrong placement or count mismatch pauses play. We log the card ID, seat and last confirmed action. Your authorised supervisor reconciles the table with the log and approves restart.",
     780,
 )
 section(
     right,
     701,
-    "Prototype checks",
-    "Time the manual shoe change and full reset with the new feeder. Check the discard count against the deal log. Test speed, grip and reveal with worn cards and verify privacy from every camera.",
+    "Acceptance and handover",
+    "On your table, we will verify all three timing limits, camera privacy and fault recovery with your team. We will deliver the signed test record, train operators and provide service instructions and a spare parts list.",
     780,
 )
 c.showPage()
