@@ -154,8 +154,8 @@ heading("Astra 04 S", " automated blackjack dealer.")
 section(
     left,
     112,
-    "Our offer",
-    "We will install and commission Astra 04 S on one of your existing blackjack tables. One arm deals real cards to any mix of seven seats, reveals the dealer’s hand and clears the felt. Your game server stays in control of play.",
+    "Modular installation",
+    "We will fit Astra 04 S to your existing blackjack tables. The robot and tabletop feeder mount as separate modules for rapid installation. We require no changes to your studio infrastructure.",
     190,
 )
 rows = list(csv.DictReader((here / "timing.csv").open()))
@@ -219,13 +219,13 @@ for label, x, y, tx, ty in [
 paragraph(
     left,
     404,
-    "Players see their hands around the dealer’s cards. We will align the robot, discard box and card positions to your camera angles and keep the existing felt intact.",
+    "One arm deals to any mix of seven seats, reveals the dealer’s hand and clears the table. Your game server stays in control. The clear box on the left receives used cards.",
     450,
 )
 paragraph(
     right,
     404,
-    "The eight-deck shoe feeds a fixed pickup pocket. The tabletop unit needs no slot through the felt. The cutaway shows the enclosed card path with its cover removed.",
+    "The eight-deck feeder sits on the table and presents each card at one fixed pickup point. The felt stays intact. No cutout or under-table mechanism is required.",
     450,
 )
 line(462)
@@ -233,7 +233,7 @@ section(
     left,
     484,
     "Your game server calls each play",
-    "We will connect the controller to your studio software. It deals in seat order, supplies one card per hit or double and waits for the next authorised action. The dealer’s two cards arrive eighth and sixteenth at a full table.",
+    "We link the Beckhoff and CS9 controllers to your game server. The arm deals in seat order and supplies one card per hit or double. At a full table, the dealer receives the eighth card face up and the sixteenth face down.",
     562,
 )
 section(
@@ -246,8 +246,8 @@ section(
 section(
     left,
     588,
-    "Equipment and integration",
-    "We supply the Stäubli TS2-80 arm, CS9 motion controller, Beckhoff controls, vacuum tool, folding scoop and feeder. We will connect your card reader and shuffler interface and calibrate each landing position.",
+    "Rollout across different tables",
+    "We adapt the same modules to each table by setting the arm position, pickup point and seat coordinates. We calibrate the Stäubli TS2-80 to your camera views and connect your existing card reader and shuffler interfaces.",
     665,
 )
 section(

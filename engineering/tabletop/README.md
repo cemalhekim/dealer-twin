@@ -21,7 +21,7 @@ Before fabrication, check the raised cassette envelope, vertical stroke, wrist i
 
 ## Report views
 
-The full player view comes from the unmodified HTML replay at 10.6 seconds with the player interface enabled. It shows an earlier feed arrangement. The four wrist and collection images come from recorded 04-S poses. The feeder is a separate Three.js concept model with the cover removed. It illustrates the proposed path and is not part of the recorded contact simulation. The report selects the shortest complete seven-seat opening in timing.csv and takes both metrics from that same row. The 2 kg tool is a design assumption.
+The full player view comes from the English single-file replay at 10.6 seconds with the player interface enabled. It shows an earlier feed arrangement. The four wrist and collection images come from recorded 04-S poses. The feeder is a separate Three.js concept model with the cover removed. It illustrates the proposed path and is not part of the recorded contact simulation. The report selects the shortest complete seven-seat opening in timing.csv and takes both metrics from that same row. The 2 kg tool is a design assumption.
 
 To regenerate the views, install the locked packages with `(cd gripper3d && npm ci)` and use a Python environment with Playwright and a local Chrome installation. Run `python engineering/tabletop/capture.py` before rebuilding the PDF. The capture uses the committed HTML replay and bundles a temporary camera script in memory. The interactive export remains unchanged.
 
@@ -39,3 +39,7 @@ Run `python engineering/tabletop/checks.py` to reproduce the bin check and the m
 
 - The earlier 04-S replay starts cleanup after one second of positioning during payout. The logged dump marker is 4.741 s later (5.741 s after the last release). Project all 19 oriented card boxes onto the discard box axes at 100 Hz with the same 50 micrometre contact allowance as physics/run_scenario.py. At 4.54 s, 17 pass the test. From 4.59 s onward all 19 pass. Use the later dump marker because the gate still has to close. The new feeder needs a clearance test.
 - The shoe change is a proposed allocation, with a preloaded spare and an operator already at the table. Allocate 2 s to stop and unlock, 20 s to remove and replace, and 3 s for verification and restart. Allow 380 ms to replenish, 130 ms to advance and 10 ms to settle. This adds to 25.52 s. The first three allowances are unmeasured design choices. No result from another mechanism is used. Time repeated stop-to-ready swaps including any staff response delay before claiming performance.
+
+## English delivery
+
+Run `python3 engineering/tabletop/english.py` after rebuilding the standard 04-S HTML. It creates `out/exports/ASTRA-04S-EN.html` from the recorded shuttle viewer, retaining the player mode and engineering controls. The modular feeder is shown separately in the proposal. Run `python engineering/tabletop/capture.py player` to refresh the English player image before generating the PDF. Then use `python3 engineering/tabletop/stage_delivery.py` to collect the PDF and the English viewer for upload.

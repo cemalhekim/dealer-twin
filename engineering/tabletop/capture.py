@@ -7,7 +7,7 @@ from playwright.sync_api import sync_playwright
 here = Path(__file__).resolve().parent
 root = here.parents[1]
 src = root / "gripper3d/src"
-html = (root / "out/exports/ASTRA-Blackjack.html").read_text().rsplit("<script>", 1)[0]
+html = (root / "out/exports/ASTRA-04S-EN.html").read_text().rsplit("<script>", 1)[0]
 js = (
     (src / "main.js").read_text().replace("requestAnimationFrame(loop);", "")
     + "\n"
@@ -33,7 +33,7 @@ with sync_playwright() as pw:
         live = browser.new_page(
             viewport={"width": 840, "height": 560}, device_scale_factor=2
         )
-        replay = root / "out/exports/ASTRA-Blackjack.html"
+        replay = root / "out/exports/ASTRA-04S-EN.html"
         live.goto(replay.as_uri() + "?cam=player&t=10.6")
         live.wait_for_function("window.__viewer?.t === 10.6")
         live.evaluate("document.fonts.ready")
