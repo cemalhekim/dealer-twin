@@ -21,6 +21,6 @@ Before fabrication, check the raised cassette envelope, vertical stroke, wrist i
 
 ## Report views
 
-The four wrist and collection images come from recorded 04-S poses. The feeder is a separate Three.js concept model with the cover removed. It illustrates the proposed path and is not part of the recorded contact simulation. The report selects the shortest complete seven-seat opening in timing.csv and takes both metrics from that same row. The 2 kg tool is a design assumption.
+The full player view comes from the unmodified HTML replay at 10.6 seconds with the player interface enabled. It shows an earlier feed arrangement. The four wrist and collection images come from recorded 04-S poses. The feeder is a separate Three.js concept model with the cover removed. It illustrates the proposed path and is not part of the recorded contact simulation. The report selects the shortest complete seven-seat opening in timing.csv and takes both metrics from that same row. The 2 kg tool is a design assumption.
 
 To regenerate the views, install the locked packages with `(cd gripper3d && npm ci)` and use a Python environment with Playwright and a local Chrome installation. Run `python engineering/tabletop/capture.py` before rebuilding the PDF. The capture uses the committed HTML replay and bundles a temporary camera script in memory. The interactive export remains unchanged.

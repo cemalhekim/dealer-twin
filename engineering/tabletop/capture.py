@@ -29,4 +29,16 @@ with sync_playwright() as pw:
             continue
         data = page.evaluate("name=>views[name]()", name)
         (dest / (name + ".jpg")).write_bytes(base64.b64decode(data.split(",")[1]))
+    if len(sys.argv) == 1 or "player" in sys.argv[1:]:
+        live = browser.new_page(
+            viewport={"width": 840, "height": 560}, device_scale_factor=2
+        )
+        replay = root / "out/exports/ASTRA-Blackjack.html"
+        live.goto(replay.as_uri() + "?cam=player&t=10.6")
+        live.wait_for_function("window.__viewer?.t === 10.6")
+        live.evaluate("document.fonts.ready")
+        live.evaluate(
+            "new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r(true))))"
+        )
+        live.screenshot(path=dest / "player.jpg", quality=95)
     browser.close()

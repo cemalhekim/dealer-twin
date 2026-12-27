@@ -98,85 +98,100 @@ def leader(label, x, y, tx, ty):
     c.restoreState()
 
 
+def heading(x, title):
+    if c.stringWidth(title, "Helvetica-Bold", 19) > col:
+        raise ValueError(title)
+    text(x, 81, title, 19, True)
+
+
+def paragraph(x, y, desc, limit):
+    if body(x, y, col, desc, 10.6, 13.7) > limit:
+        raise ValueError(desc)
+
+
 frame(1, "SYSTEM DESIGN")
-text(left, 84, "ASTRA 04-S   /   Automated blackjack dealer", 23, True)
+heading(left, "Automated blackjack")
 section(
     left,
-    114,
-    "Overall",
-    "One Stäubli TS2-80 SCARA deals to seven players and the dealer, reveals the hidden card and clears the felt. A removable shoe sits on the tabletop. The table needs no feed slot or lift beneath the playing surface.",
-    202,
+    111,
+    "Abstract",
+    "ASTRA 04-S uses one robot arm to deal physical cards, turn over the dealer’s hidden card and collect every hand. A tabletop feeder prepares the next card while the arm moves. This keeps the playing surface intact and avoids a second robot.",
+    208,
+)
+text(left, 238, "Overall   /   Player view", 13, True, green)
+shot("player", left, 250, col, col * 2 / 3)
+paragraph(
+    left,
+    434,
+    "In this earlier simulation, seven players face the dealer’s two cards at the centre. The clear box on the left receives used cards. The proposed tabletop feeder is shown separately on the right.",
+    503,
 )
 section(
-    right,
-    114,
-    "How the cycle works",
-    "The feeder prepares the next card while the arm places the current one. Every card arrives at the same pickup point. This lets the robot repeat one pickup motion, even when the dealer needs a card face down.",
-    202,
+    left,
+    532,
+    "Who controls the deal?",
+    "The game server tells the robot which seat needs a card. A Beckhoff controller running TwinCAT 3 coordinates feeding and pickup. The CS9 motion controller guides the Stäubli TS2-80 robot arm between the feeder and the seats.",
+    632,
+)
+section(
+    left,
+    661,
+    "What changes on the table?",
+    "The shoe and the delivery mechanism sit on the felt near the robot base. The covered path ends within the arm’s reach. No opening through the table or lift underneath is needed.",
+    780,
 )
 
-top = 216
-shot("feed", left, top, width, width * 1050 / 2050)
+heading(right, "The tabletop feeder")
+section(
+    right,
+    111,
+    "One pickup point",
+    "The shoe is an eight-deck card holder. The feeder delivers each card to the same shallow pocket. The arm can return to one known position after every delivery. Only the dealer’s hidden card needs to turn over before it reaches that pocket.",
+    208,
+)
+text(right, 238, "Card path   /   3D cutaway", 13, True, green)
+top = 250
+shot("feed", right, top, col, col * 1050 / 2050)
 for label, x, y, tx, ty in [
-    ("Eight-deck shoe", 13, 66, 182, 154),
-    ("Spring plate", 335, 36, 236, 111),
-    ("Feed roller", 18, 341, 228, 277),
-    ("Card buffer", 274, 354, 346, 271),
-    ("180° turn cassette", 454, 110, 420, 230),
-    ("Pickup pocket", 625, 178, 618, 294),
+    ("Shoe", 7, 24, 52, 54),
+    ("Roller", 6, 102, 70, 86),
+    ("Buffer", 84, 106, 108, 83),
+    ("Turn cassette", 102, 10, 131, 72),
+    ("Pocket", 195, 46, 192, 92),
 ]:
-    k = width / 800
-    leader(label, left + x * k, top + y * k, left + tx * k, top + ty * k)
-text(left, 499, "3D CUTAWAY", 9, True, green)
-text(
-    116,
-    499,
-    "The cover is removed to show the dealer’s card halfway through its turn.",
-    10,
-    False,
-    gray,
-)
-line(514)
-section(
-    left,
-    540,
-    "Separating one card",
-    "A spring plate presses the face-up stack against the feed roller as the shoe empties. The roller draws the bottom card into a buffer. A thickness sensor checks for two cards travelling together before the shuttle advances. Side guides keep the long edges aligned as the card moves into the cassette.",
-    638,
-)
-section(
-    left,
-    666,
-    "Keeping the hole card private",
-    "For a normal deal the cassette stays level. For the dealer’s second card, it rotates 180° inside an opaque cover. The card leaves the cover face down. An orientation check must pass before the arm can pick it up. This keeps the turning mechanism off the wrist and leaves the cup free to handle either face.",
-    782,
+    leader(label, right + x, top + y, right + tx, top + ty)
+paragraph(
+    right,
+    397,
+    "The opaque cover is removed here to show a card halfway through its turn. Cards travel from left to right.",
+    447,
 )
 section(
     right,
-    540,
-    "Controlling each handoff",
-    "The proposed Beckhoff PLC runs TwinCAT 3 and receives the destination from the game server. The CS9 controller handles arm motion. The PLC checks the card reader and waits for the cup to clear the pocket before advancing the next card. A camera checks where the previous card landed.",
-    638,
+    467,
+    "Separate one card",
+    "A spring presses the face-up stack against a roller. The roller draws the bottom card into a waiting area called the buffer. A thickness sensor checks for two cards stuck together before a sliding guide moves the card forward.",
+    555,
 )
 section(
     right,
-    666,
-    "Stopping and restarting",
-    "A double feed, failed pickup or misplaced card pauses the deal. An operator checks the last confirmed card before resuming. To reload, the operator swaps the shoe, verifies its ID and primes the lane with one card. The next round starts only when the feeder is ready and the discard count matches the previous hand.",
-    782,
+    580,
+    "Protect the hidden card",
+    "Most cards pass straight through. For the dealer’s second card, the cassette rotates 180° inside the cover. A sensor checks that the back faces up before the card slides into view.",
+    662,
+)
+section(
+    right,
+    690,
+    "Check before advancing",
+    "The controller waits for the arm to clear the pocket before moving the next card. A camera checks the landing position. A double feed, failed pickup or misplaced card pauses play for an operator to check the last confirmed deal.",
+    784,
 )
 c.showPage()
 
-frame(2, "SCARA END EFFECTOR")
-text(left, 84, "One wrist for dealing and collection", 24, True)
-text(
-    left,
-    106,
-    "The 04-S simulation shows how the vacuum cup and folding scoop share the robot’s wrist.",
-    11,
-    False,
-    gray,
-)
+frame(2, "ROBOT WRIST   /   SIMULATION")
+heading(left, "Dealing the cards")
+heading(right, "Clearing the table")
 
 
 def panel(x, y, name, title, desc, label, px, py, tx, ty):
@@ -191,10 +206,10 @@ def panel(x, y, name, title, desc, label, px, py, tx, ty):
 
 panel(
     left,
-    136,
+    113,
     "wrist",
-    "01   Position the cup",
-    "The scoop folds up to keep the rollers clear of the cards. The wrist positions the cup over the pickup pocket. A short vertical slide lowers the cup while the rest of the tool stays above the feeder.",
+    "01   Carry the card to the felt",
+    "One wrist carries both tools. At the feeder, a short slide lowers the suction cup to pick up a card. Here the arm is placing it on the felt. The scoop stays folded so its rollers clear the table.",
     "Folded scoop",
     14,
     142,
@@ -203,10 +218,10 @@ panel(
 )
 panel(
     left,
-    370,
+    350,
     "seal",
-    "02   Lift and release",
-    "The Schmalz SUF 25 cup seals against the card. A vacuum switch confirms the grip before the arm accelerates. The arm carries the card to its seat, lowers it close to the felt and vents the cup.",
+    "02   Release the card",
+    "This close-up shows the same placement. A vacuum switch checks that the Schmalz SUF 25 cup has a seal before the arm moves. At the target seat, the valve admits air to release the card.",
     "Vacuum cup",
     230,
     55,
@@ -215,7 +230,7 @@ panel(
 )
 panel(
     right,
-    136,
+    113,
     "sweep",
     "03   Gather the cards",
     "After payout, the scoop pivots down. Its flexible lip slides under the card edges as three powered rollers pull them inside. A spring plate holds the stack in place while the arm crosses the table.",
@@ -227,7 +242,7 @@ panel(
 )
 panel(
     right,
-    370,
+    350,
     "dump",
     "04   Empty the scoop",
     "The arm centres the scoop over the clear discard box. A servo opens the bottom gate so the stack drops together. The gate closes before the next deal. The stack remains visible.",
@@ -238,48 +253,40 @@ panel(
     130,
 )
 
-line(589)
+line(572)
 section(
     left,
-    610,
+    593,
     "Revealing the dealer’s card",
-    "At a full table, card 16 overlaps card 8 by 30 mm. The cup lifts the exposed part of card 8 to roll card 16 face up on the felt. The arm then returns card 8.",
-    688,
+    "The 16th card dealt lies face down on top of the face-up 8th card, overlapping it by 30 mm. The cup lifts and pulls the lower card away. It tips one edge of the upper card up, flipping it face up on the felt.",
+    666,
 )
 section(
     right,
-    610,
-    "What the prototype must verify",
-    "Test the seal and reveal with worn cards. Check that the scoop clears the raised feeder, that no card stays on the felt and that the hole card stays private.",
-    688,
+    593,
+    "Reset for the next hand",
+    "An operator checks any mismatch between the deal log and discard count before play resumes. To reload, the operator swaps the shoe, checks its ID and feeds one card into the buffer.",
+    666,
 )
 rows = list(csv.DictReader((here / "timing.csv").open()))
 best = min(
     (r for r in rows if r["seats"] == "1234567"), key=lambda r: int(r["opening_ms"])
 )
 c.setFillColor(HexColor(ink))
-c.roundRect(38, H - 758, width, 76, 8, stroke=0, fill=1)
-text(
-    52,
-    699,
-    "FASTEST SIMULATED OPENING DEAL    /    SEVEN PLAYERS AND DEALER",
-    9.4,
-    True,
-    "#62DFBF",
-)
-for x, value, caption in [
-    (52, f"{int(best['opening_ms']) / 1000:.2f} s", "16 cards dealt"),
-    (right, best["worst_ms"] + " ms", "Longest release interval"),
+c.roundRect(left, H - 778, col, 95, 8, stroke=0, fill=1)
+text(left + 12, 703, "FASTEST SIMULATED OPENING DEAL", 10, True, "#62DFBF")
+for y, value, label in [
+    (733, f"{int(best['opening_ms']) / 1000:.2f} s", "7 players + dealer, 16 cards"),
+    (762, best["worst_ms"] + " ms", "Max gap between releases"),
 ]:
-    text(x, 733, value, 21, True, "#FFFFFF")
-    text(x + 83, 732, caption, 10.3, False, "#D8E9E8")
-text(
-    38,
-    777,
-    f"The model assumes a {best['kg']} kg tool and a primed feeder. These times still require hardware testing.",
-    10,
-    False,
-    gray,
+    text(left + 12, y, value, 19, True, "#FFFFFF")
+    text(left + 94, y - 2, label, 9.85, False, "#FFFFFF")
+section(
+    right,
+    701,
+    "What remains to test",
+    f"The model starts with one card ready, then includes feeder and arm motion with a {best['kg']} kg tool. Test speed, grip on worn cards, camera privacy and scoop clearance on hardware.",
+    784,
 )
 c.showPage()
 c.save()
