@@ -67,174 +67,143 @@ def frame(page, label):
     text(W - 38, 814, f"0{page}   /   02", 9, True, green, True)
 
 
-def chapter(y, title, s):
-    text(38, y, title, 13, True)
-    return body(38, y + 17, W - 76, s, 10.8, 14.4)
+def shot(name, x, y, w, h):
+    c.saveState()
+    mask = c.beginPath()
+    mask.roundRect(x, H - y - h, w, h, 8)
+    c.clipPath(mask, stroke=0)
+    c.drawImage(str(out / "views" / (name + ".jpg")), x, H - y - h, w, h)
+    c.restoreState()
 
 
-frame(1, "SYSTEM DESIGN")
-text(38, 86, "One arm deals and clears the table", 27, True)
-body(
-    38,
-    111,
-    W - 76,
-    "ASTRA 04-S keeps the card supply on the tabletop. A removable shoe feeds a fixed pickup pocket while the robot places the previous card. The table needs no feed slot or under-table lift.",
-    12,
-    16,
-)
-art("feeder", 152)
+width = W - 76
+frame(1, "TABLETOP FEEDER")
+text(38, 85, "One arm deals and clears the table", 27, True)
 assert (
-    chapter(
-        399,
-        "A protected path from shoe to cup",
-        "The proposed spring-loaded shoe holds eight decks. A feed roller separates the bottom card. A thickness sensor checks for doubles before a shuttle advances the card through a covered lane. With face-up stock, ordinary cards pass straight through. Only the dealer’s hole card turns 180° inside the opaque cassette before sliding out to the pickup pocket.",
-    )
-    < 485
-)
-art("layout", 477)
-text(38, 690, "Deal and reveal", 13, True)
-text(309, 690, "Collect and reset", 13, True)
-for x, s in [
-    (
+    body(
         38,
-        "With seven players, card 8 is the dealer’s upcard. Card 16 lands face down across it. After player decisions, the cup lifts the exposed edge of card 8 to turn card 16 on the felt. The arm then returns card 8 and deals any dealer draws.",
-    ),
-    (
-        309,
-        "During payout the arm moves to its start point. A folding scoop guides cards under three powered rollers. A spring plate retains them until the bottom gate opens over a clear discard box. A count mismatch blocks the next round.",
-    ),
-]:
-    print("end", body(x, 709, 248, s, 10.6, 13.8))
+        110,
+        width,
+        "ASTRA 04-S feeds cards from a removable eight-deck shoe above the felt. A Stäubli TS2-80 SCARA serves seven players and the dealer without a slot through the table.",
+        12,
+        16,
+    )
+    < 140
+)
+shot("feed", 38, 146, width, width * 1050 / 2050)
+text(38, 430, "3D CUTAWAY", 9, True, green)
+text(
+    115,
+    430,
+    "The covers are removed to show the turn cassette midway through a flip.",
+    10,
+    False,
+    gray,
+)
+text(38, 465, "How the dealer’s card stays hidden", 16, True)
+assert (
+    body(
+        38,
+        486,
+        width,
+        "A spring presses the face-up stack against a bottom roller. A thickness sensor checks for a double feed before the shuttle advances each card. Ordinary cards pass straight through. Only the dealer’s hole card turns 180° inside the opaque cassette before sliding out to the pickup pocket.",
+        11.2,
+        14.7,
+    )
+    < 551
+)
+art("feeder", 559)
 c.showPage()
-frame(2, "ENGINEERING EVIDENCE")
-text(38, 86, "How fast must the feeder be?", 27, True)
-body(
+
+frame(2, "SCARA END EFFECTOR")
+text(38, 85, "From pickup to discard", 27, True)
+text(
     38,
-    111,
-    W - 76,
-    "We modelled all 127 non-empty combinations of seven seats. With a 380 ms refill, the slowest opening interval was 640 ms. Just 20 ms more refill time put nine layouts over the limit.",
-    12,
-    16,
+    109,
+    "Four frames from the ASTRA 04-S simulation show the same tool dealing and collecting cards.",
+    11,
+    False,
+    gray,
+)
+
+
+def panel(i, name, title, desc):
+    w = (width - 15) / 2
+    x = 38 + ((i - 1) % 2) * (w + 15)
+    y = 130 + ((i - 1) // 2) * 229
+    shot(name, x, y, w, w * 680 / 1250)
+    text(x, y + 156, f"0{i}", 11, True, green)
+    text(x + 23, y + 156, title, 12.5, True)
+    assert body(x, y + 173, w, desc, 10.45, 13.2) < y + 220
+
+
+panel(
+    1,
+    "wrist",
+    "One wrist, two tools",
+    "The orange rollers fold up while the vacuum cup deals. The robot can switch to collection without returning to a tool rack.",
+)
+panel(
+    2,
+    "seal",
+    "A single point of contact",
+    "The Schmalz SUF 25 cup seals against the card. A vacuum switch confirms pickup before the arm moves. Venting releases the card.",
+)
+panel(
+    3,
+    "sweep",
+    "Rollers draw cards in",
+    "After payout, the scoop lowers to the felt. Its flexible lip guides cards under the powered rollers. A spring plate holds the stack.",
+)
+panel(
+    4,
+    "dump",
+    "The base opens",
+    "Above the clear discard box, a servo opens the floor of the scoop. The stack drops out together. A count mismatch blocks the next deal.",
+)
+line(581)
+text(38, 604, "Dealer reveal", 13, True)
+assert (
+    body(
+        38,
+        622,
+        width,
+        "With seven players, card 16 lands face down across part of card 8. At reveal, the cup lifts the exposed edge of card 8 to turn card 16 face up on the felt.",
+        10.9,
+        14,
+    )
+    < 648
 )
 rows = list(csv.DictReader((here / "timing.csv").open()))
-
-
-def case(feed, seal=20):
-    r = [
-        v
-        for v in rows
-        if float(v["kg"]) == 2.5
-        and int(v["replenish_ms"]) == feed
-        and int(v["seal_ms"]) == seal
-    ]
-    assert len(r) == 127
-    return [
-        f"{feed} ms",
-        f"{seal} / {r[0]['vent_ms']} ms",
-        f"{max(int(v['worst_ms']) for v in r)} ms",
-        f"{int(r[-1]['opening_ms']) / 1000:.3f} s",
-        f"{sum(int(v['worst_ms']) >= 650 for v in r)} / 127",
-    ]
-
-
-for i, row in enumerate(
-    [
-        ["Refill", "Seal / vent", "Worst interval", "First 16", "Misses"],
-        case(380),
-        case(400),
-        case(450),
-        case(380, 40),
-    ]
-):
-    y = 153 + i * 25
-    c.setFillColor(
-        HexColor(
-            ink
-            if i == 0
-            else light
-            if i == 1
-            else "#F6F8F8"
-            if i % 2 == 0
-            else "#FFFFFF"
-        )
-    )
-    c.rect(38, H - y - 25, W - 76, 25, stroke=0, fill=1)
-    for j, (x, s) in enumerate(zip([49, 132, 241, 373, 469], row)):
-        text(
-            x,
-            y + 16.5,
-            s,
-            10.3,
-            i < 2 or j == 4,
-            "#FFFFFF" if not i else green if i == 1 else orange if j == 4 else ink,
-        )
-body(
-    38,
-    295,
-    W - 76,
-    "Refill runs from the end of one feed stroke until the next card is ready to advance. Timing starts with the lane primed. We measure command to first release, then release to release. Misses count layouts with any interval of 650 ms or longer. First 16 uses all seven seats. Cold start and card settling are excluded.",
+best = min(
+    (r for r in rows if r["seats"] == "1234567"), key=lambda r: int(r["opening_ms"])
+)
+c.setFillColor(HexColor(ink))
+c.roundRect(38, H - 758, width, 98, 9, stroke=0, fill=1)
+text(
+    53,
+    681,
+    "FASTEST SIMULATED OPENING DEAL    /    SEVEN PLAYERS AND DEALER",
     9.6,
-    12.7,
+    True,
+    "#62DFBF",
 )
-line(338)
-text(38, 362, "Hardware and control", 16, True)
-for x, title, s in [
-    (
-        38,
-        "Commercial components",
-        "A Stäubli TS2-80 SCARA with CS9 control carries a Schmalz SUF 25 cup and a retractable scoop. The robot adjusts for the raised lane. A short local Z slide makes contact with the card.",
-    ),
-    (
-        309,
-        "Custom components",
-        "The tabletop feeder combines a removable shoe, shuttle, enclosed cassette and pickup pocket. The scoop uses a flexible lip, spring plate and servo gate. A guarded rear frame supports the robot.",
-    ),
+for x, value, caption in [
+    (53, f"{int(best['opening_ms']) / 1000:.2f} s", "Time to deal all 16 cards"),
+    (307, best["worst_ms"] + " ms", "Longest gap between releases"),
 ]:
-    text(x, 384, title, 11, True, green)
-    print("parts", body(x, 401, 248, s, 10.6, 13.8))
-print(
-    "safety",
-    body(
-        38,
-        483,
-        W - 76,
-        "Our proposed TwinCAT 3 software on a Beckhoff PLC accepts seat and action commands from the game server. It checks the reader, orientation sensor and vacuum switch before transfer. A camera confirms placement. A mismatch stops play for authorised recovery. Split hands and the studio interface still require integration.",
-        10.7,
-        14,
-    ),
-)
-line(548)
-text(38, 572, "What the prototype must prove", 16, True)
-for y, key, desc in [
-    (
-        596,
-        "01   Feed",
-        "Time the complete path with new and worn cards. Verify single-card separation, hole-card privacy from every camera and the 380 ms refill budget. Weigh the loaded tool and check clearance over the feeder.",
-    ),
-    (
-        647,
-        "02   Clear",
-        "The earlier 04-S simulation cleared and unloaded 19 cards in 4.74 s from a staged start. Repeat with the raised feeder, including a 33-card stress test. Target under 5 s with no missing or damaged cards.",
-    ),
-    (
-        698,
-        "03   Reload",
-        "An operator swaps the empty shoe for a sealed spare. Verify its ID, reconcile the count and prime the lane. Time the entire intervention against the 30 s target. This has not yet been measured.",
-    ),
-]:
-    text(38, y, key, 11, True, green)
-    print("gate", body(124, y, 433, desc, 10.4, 13.5))
-line(742)
+    text(x, 716, value, 26, True, "#FFFFFF")
+    text(x, 739, caption, 10.8, False, "#D8E9E8")
 assert (
     body(
         38,
-        758,
-        W - 76,
-        "The timing model assumes a 2.5 kg tool, a 130 ms index stroke, a 160 ms optional turn and estimated torque limits. Earlier contact studies used MuJoCo. The redesigned cell has not been tested on hardware.",
-        9.5,
+        776,
+        width,
+        f"Model assumptions include a {best['kg']} kg tool and a primed feeder. Hardware testing is still required.",
+        10,
         12,
     )
-    <= 784
+    < 790
 )
 c.showPage()
 c.save()

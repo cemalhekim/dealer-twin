@@ -2,7 +2,7 @@
 <title>ASTRA 04-S tabletop card path, side section</title>
 <rect width="1000" height="422" rx="18" fill="#102c36"/>
 <g font-family="Helvetica" font-size="18" fill="#e5f3f2">
-<text x="34" y="40" fill="#62dfbf" font-weight="bold">01    /    TABLETOP FEED</text>
+<text x="34" y="40" fill="#62dfbf" font-weight="bold">CARD PATH</text>
 <text x="966" y="40" text-anchor="end" fill="#b9cfd2">Side section   /   schematic</text>
 <path d="M37 319 H965" stroke="#52dbb7" stroke-width="7"/>
 <rect x="37" y="324" width="928" height="13" fill="#37565e"/>

@@ -18,3 +18,9 @@ The CSV contains six sets of 127 opening deals. Seat digits identify occupied pl
 The clock combines the Model A pickup and travel estimator in alternatives/birlesik/sim/cell.py with the 04-S seat targets and 30 mm dealer overlap. The base is 100 mm behind the origin. A 125 ms minimum per leg budgets vertical travel. The estimator uses 72% of inferred torque and 88% of axis speed. These are assumptions. Replenishment overlaps arm travel and includes retraction and any turn. A 130 ms advance follows when the previous card has cleared and the next card is ready.
 
 Before fabrication, check the raised cassette envelope, vertical stroke, wrist inertia and collision clearance in the controller model. Measure the complete refill distribution, including turns, with real stock. A delayed or rejected card could consume the baseline 10 ms margin. The previous sweep result needs a fresh test with the new obstacles.
+
+## Report views
+
+The four wrist and collection images come from recorded 04-S poses. The feeder is a separate Three.js concept model with the cover removed. It illustrates the proposed path and is not part of the recorded contact simulation. The report selects the shortest complete seven-seat opening in timing.csv and takes both metrics from that same row. The 2 kg tool is a design assumption.
+
+To regenerate the views, install the locked packages with `(cd gripper3d && npm ci)` and use a Python environment with Playwright and a local Chrome installation. Run `python engineering/tabletop/capture.py` before rebuilding the PDF. The capture uses the committed HTML replay and bundles a temporary camera script in memory. The interactive export remains unchanged.
