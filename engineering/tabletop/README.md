@@ -42,4 +42,10 @@ Run `python engineering/tabletop/checks.py` to reproduce the bin check and the m
 
 ## English delivery
 
-Run `python3 engineering/tabletop/english.py` after rebuilding the standard 04-S HTML. It creates `out/exports/ASTRA-04S-EN.html` from the recorded shuttle viewer, retaining the player mode and engineering controls. The modular feeder is shown separately in the proposal. Run `python engineering/tabletop/capture.py player` to refresh the English player image before generating the PDF. Then use `python3 engineering/tabletop/stage_delivery.py` to collect the PDF and the English viewer for upload.
+Run `python3 engineering/tabletop/english.py` after rebuilding the standard 04-S HTML. It creates `out/exports/ASTRA-04S-EN.html` from the recorded shuttle viewer, retaining the player mode and engineering controls. The modular feeder is shown separately in the proposal. For the legacy Astra proposal only, run `python engineering/tabletop/capture.py player` before generating that PDF.
+
+## VINGT delivery
+
+The same English build also writes `out/exports/VINGT-Player.html`. This is the delivery viewer. Opening the downloaded file locally starts the 04-S replay in player mode at normal speed. Engineering view retains the shuttle-specific diagnostics. The tabletop feeder in the VINGT proposal is a separate design. Run `python engineering/tabletop/test_delivery.py` with Playwright and Chrome for offline checks.
+
+Keep the supplied VINGT PDF unchanged at `out/application/vingt/VINGT - Proposal.pdf` in the local workspace. The staging script pairs that file with the player-first viewer under stable VINGT filenames. Keep the animation link in the separate submission note.

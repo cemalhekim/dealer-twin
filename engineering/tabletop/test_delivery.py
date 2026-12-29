@@ -4,7 +4,10 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 import re
 
-viewer = Path(__file__).resolve().parents[2] / "out/exports/ASTRA-04S-EN.html"
+viewer = Path(__file__).resolve().parents[2] / "out/exports/VINGT-Player.html"
+source = viewer.read_text()
+assert not re.search(r"astra|04-[sl]\b", source, re.I)
+assert "VINGT LIVE" in source and '<body data-camera="player">' in source
 with sync_playwright() as pw:
     browser = pw.chromium.launch(channel="chrome", args=["--enable-unsafe-swiftshader"])
     page = browser.new_context(offline=True).new_page()
@@ -14,9 +17,14 @@ with sync_playwright() as pw:
         "request",
         lambda r: failures.append(r.url) if r.url.startswith("http") else None,
     )
-    page.goto(viewer.as_uri() + "?t=0")
+    page.goto(viewer.as_uri())
     page.wait_for_function("window.__viewer !== undefined")
     assert page.locator("html").get_attribute("lang") == "en"
+    page.wait_for_function("window.__viewer.t > 0.1")
+    assert page.locator("#slowmo").is_visible()
+    assert page.locator("#slowmo").get_attribute("aria-pressed") == "false"
+    page.locator("#pause").click()
+    page.locator("#lobby").click()
     chapters = page.evaluate("window.SCENARIO.captions")
     assert len(chapters) == 12
     assert page.evaluate("window.SCENARIO.checks.length") == 9

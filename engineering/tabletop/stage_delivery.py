@@ -6,8 +6,8 @@ from tempfile import NamedTemporaryFile
 ROOT = Path(__file__).resolve().parents[2]
 DEST = ROOT / "out/drive"
 FILES = {
-    "Astra 04 S - Proposal.pdf": ROOT / "output/pdf/ASTRA-04S.pdf",
-    "Astra 04 S - Digital Twin.html": ROOT / "out/exports/ASTRA-04S-EN.html",
+    "VINGT - Proposal.pdf": ROOT / "out/application/vingt/VINGT - Proposal.pdf",
+    "VINGT - Digital Twin.html": ROOT / "out/exports/VINGT-Player.html",
 }
 
 

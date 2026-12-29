@@ -325,3 +325,25 @@ if re.search(
     raise ValueError("Check untranslated strings before publishing")
 target.write_text(output)
 print(target)
+
+# Preserve the engineering edition and give the proposal its own player-first entry point.
+player = output.replace("<body>", '<body data-camera="player">', 1)
+player = player.replace("ASTRA LIVE", "VINGT LIVE").replace(
+    "ASTRA</div>", "VINGT</div>"
+)
+player = player.replace(
+    "<title>ASTRA 04-S · Shuttle feed</title>",
+    "<title>VINGT · Blackjack player view</title>",
+)
+player = player.replace(
+    "This replay shows the shuttle configuration. The proposal describes a modular tabletop feeder.",
+    "This replay uses a shuttle. The VINGT proposal specifies a modular tabletop feeder.",
+)
+player = player.replace("♛ &nbsp; Lobby", "Engineering view")
+# Include labels painted onto the 3D assemblies by the embedded renderer.
+player = re.sub(r"ASTRA(?: +/ +0[1-4](?:-[SL])?| 04-S)?", "VINGT", player)
+if re.search(r"astra|04-[sl]\b", player, re.I):
+    raise ValueError("Legacy branding in the delivery viewer")
+target = exports / "VINGT-Player.html"
+target.write_text(player)
+print(target)
