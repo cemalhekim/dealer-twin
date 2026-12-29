@@ -27,7 +27,11 @@ with sync_playwright() as pw:
     page.locator("#lobby").click()
     chapters = page.evaluate("window.SCENARIO.captions")
     assert len(chapters) == 12
-    assert page.evaluate("window.SCENARIO.checks.length") == 9
+    assert page.evaluate("""() => {
+        const {meta, checks} = window.SCENARIO
+        return meta.tabletop && meta.cards.length === 21 && meta.marks.split.total === 1374
+            && checks.length === 6 && checks.every(check => check.ok)
+    }""")
     for name in ("Overview", "Top", "Section", "Follow", "Labels", "Auto"):
         page.get_by_role("button", name=name, exact=True).click(timeout=3000)
     page.locator("#report").click()

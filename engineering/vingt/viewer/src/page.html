@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VINGT · Digital twin</title>
+<style>@CSS@</style></head><body data-camera="player">
+<div id="app">
+<header>
+<div class="wordmark"><svg width="26" height="24" viewBox="0 0 26 24" fill="none" aria-hidden="true"><path d="M2 21L13 2l11 19h-6L13 12l-5 9Z" fill="#ff8038"/></svg>VINGT</div>
+<h1>Tabletop feeder · Stäubli TS2-80</h1>
+<div class="metrics"><span>Slowest card <b>@SLOW@ ms</b></span><span>Opening <b>@OPEN@ s</b></span><span>Cleanup <b>@CLEAN@ s</b></span><span>Shoe <b>416 cards</b></span></div>
+<button id="report" aria-expanded="false" aria-controls="results">Simulation report <b class="ok">@N@/@N@</b> <span>↗</span></button>
+</header>
+<aside id="chapters"><h2>Round sequence</h2><ol id="steps"></ol>
+<div id="cap"><div id="cap-title"></div><div id="cap-text"></div></div>
+<div class="legend">Space · Play / pause<br>← → · Step one second<br>Mouse · Orbit / zoom</div></aside>
+<main><div id="view"></div>
+<div id="views"><button id="auto">Auto</button><button data-view="overview">Overview</button><button data-view="topView">Top</button><button data-view="sectionView">Section</button><button data-view="playerView">Player</button><button data-view="followTool">Follow</button></div>
+<div id="layers"><button id="lab">Labels</button><button id="armt" class="on">Robot arm</button></div>
+<div id="round"><div id="house"></div><div id="players"></div></div>
+<div id="inst"><div>Vacuum<b id="i-vac"></b></div><div>Cup travel<b id="i-pad"></b></div><div>Feeder<b id="i-feed"></b></div><div>Hole card<b id="i-flip"></b></div><div><span id="scoop-mode">Scoop angle</span><b id="i-scoop"></b></div><div>Intake roller<b id="i-roll"></b></div></div>
+<div id="broadcast">
+<div class="liveTop"><button id="leave" aria-label="Exit player view">×</button><div><strong>Blackjack 148 &nbsp; £5 – £1,000</strong><small>VINGT LIVE &nbsp; · &nbsp; DEMO &nbsp; · &nbsp; <span id="elapsed"></span></small></div>
+<button id="lobby">Engineering view</button><button id="slowmo" aria-pressed="false" aria-label="Slow motion" title="Toggle slow motion">Slow motion</button><button id="replay" aria-label="Replay">↻</button><button id="pause" aria-label="Play or pause"></button><button id="wide" aria-label="Fullscreen">⛶</button></div>
+<div id="liveHouse"></div><div id="liveSeats"></div><div id="bank"><small>NET POSITION &nbsp;<b id="net"></b></small><div><span>BALANCE<b id="wallet"></b></span><span>TOTAL BET<b id="stake"></b></span></div></div>
+</div></main>
+<aside id="results" hidden><button id="close" aria-label="Close report">×</button>
+<h2>Timing and targets</h2><table class="tm"><tr><th>Metric</th><th>Simulation</th><th>Target</th><th></th></tr>
+<tr><td>Slowest card in this round</td><td>@SLOW@ ms</td><td>&lt; 650 ms</td><td class="ok">✓</td></tr>
+<tr><td>Mean card time</td><td>@MEAN@ ms</td><td>&lt; 650 ms</td><td class="ok">✓</td></tr>
+<tr><td>Split, start to finish</td><td>@SPLIT@ s</td><td></td><td></td></tr>
+<tr><td>Cleanup with unloading</td><td>@CLEAN@ s</td><td>&lt; 5 s</td><td class="ok">✓</td></tr>
+</table>
+<p>Across all 127 seat combinations the slowest card takes 628 ms.</p>
+<h2>Card timing</h2>
+<p>The 16 opening cards take <b>@OPEN@ s</b>.</p>
+<table class="tm"><tr><th>Card</th><th>Time</th><th>Target</th><th></th></tr>
+@ROWS@
+</table><p>Cards 2 to 16 count from the release of the card before. Other cards count from the command to the release. The feeder needs 380 ms to refill the pocket. The cup takes 20 ms to seal and 10 ms to vent. All times use a 3 kg tool.</p>
+<h2>Scoop section</h2>
+<svg viewBox="-140 -16 160 52" class="profile" aria-label="Scoop section"><style>.profile .dim{font-size:4px}</style>
+  <rect x="-140" y="29.4" width="160" height="6" fill="#0d5c3b"/>
+  <polyline points="-122.8,30 -109.46,25.74 -61.83,10.54 -55.96,9.29 -49.99,8.67 -2.99,8.67" fill="none" stroke="#d98a2b" stroke-width="2.2" stroke-linejoin="round"/>
+  <line x1="-2.99" y1="8.67" x2="-2.99" y2="-13.33" stroke="#d98a2b" stroke-width="2"/>
+  <line x1="-122.8" y1="30" x2="-109.46" y2="25.74" stroke="#fff" stroke-width="1"/>
+  <rect x="-65.99" y="8.07" width="63" height="0.7" fill="#f2efe6"/><rect x="-65.99" y="7.17" width="63" height="0.7" fill="#f2efe6"/><rect x="-65.99" y="6.2700000000000005" width="63" height="0.7" fill="#f2efe6"/><rect x="-65.99" y="5.37" width="63" height="0.7" fill="#f2efe6"/>
+  <rect x="-61.989999999999995" y="2.4700000000000006" width="58.99999999999999" height="1.6" fill="#b04fd6" opacity="0.8"/>
+  <circle cx="-110.75" cy="15.13" r="11" fill="#f2d33c" stroke="#b89818" stroke-width="0.6"/><circle cx="-76.9" cy="9.37" r="6" fill="#f2d33c" stroke="#b89818" stroke-width="0.6"/><circle cx="-54.42" cy="14.36" r="6" fill="#56c271" stroke="#2f7a45" stroke-width="0.6"/>
+  <circle cx="0" cy="0" r="2.5" fill="#22252b" stroke="#9aa2ad"/>
+  <text x="-136" y="33.9" class="dim" fill="#cfe">Lip depth −0.6 mm</text>
+  <text x="-124.75" y="2.130000000000001" class="dim">Intake roller</text>
+  <text x="-86.9" y="1.3699999999999992" class="dim">Guide roller</text>
+  <text x="-62.42" y="24.36" class="dim">Feed roller</text>
+  <text x="-61.989999999999995" y="-0.33000000000000007" class="dim">Spring plate</text>
+  <text x="-43.99" y="13.67" class="dim">75% support</text>
+  <text x="-100" y="34.739999999999995" class="dim">Ramp 17.7° → 0°</text>
+  <text x="2" y="-3" class="dim">servo</text>
+</svg>
+<h2>Checks <span id="check-sum"></span></h2><div id="meta"></div><ul id="checks"></ul>
+<h2 style="margin-top:14px">Design parameters</h2>
+<table>
+<tr><td>Card</td><td>63 × 88 × 0.3 mm, 1.8 g</td></tr>
+<tr><td>End effector</td><td>One 25 mm suction cup, telescopic shaft and scoop with a servo gate</td></tr>
+<tr><td>Robot</td><td>Stäubli TS2-80 with 380 + 420 mm links and the 400 mm vertical travel option.</td></tr>
+<tr><td>Feeder</td><td>Stands on the felt, 389 × 93 mm. Removable shoe for 416 cards, buffer, covered turn cassette and open pocket. The felt stays uncut.</td></tr>
+<tr><td>Card layout</td><td>Seat hands lie on a 620 mm radius, 15 mm apart. A second split hand lies 120 mm along the arc.</td></tr>
+<tr><td>Reveal</td><td>The arm lifts the exposed edge of the upcard, which overlaps the hole card by 30 mm.</td></tr>
+<tr><td>Scoop</td><td>Guides narrow from a 150 mm mouth to a 94 mm bed. The ramp flattens from 17.7° to 0°. The bed supports 75% of each card.</td></tr>
+<tr><td>Scoop internals</td><td>22 mm foam roller at 1.65 m/s, sprung guide roller, 12 mm feed roller and pressure plate with 0.24 N preload, 15 mm stroke and 2 N lift.</td></tr>
+<tr><td>Unload</td><td>A servo opens the base. Cards drop onto the damped floor of the clear box.</td></tr>
+<tr><td>Cleanup</td><td>Dealer cards first, then seats 1 to 7 along the 620 mm radius and a 0.40 m exit. Speed 1.2 m/s, braking 6 m/s².</td></tr>
+</table>
+<p class="note">This is a simulation. Card carrying and feeder motion follow the motion calculation. The dealer’s reveal and the cleanup use recorded MuJoCo contacts. The reveal comes from an earlier contact run with the same two cards and tool, placed on this table.</p>
+</aside>
+<footer>
+<button id="play" aria-label="Play or pause">▶</button>
+<select id="speed" aria-label="Playback speed"><option value="0.1">0.1×</option><option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="1" selected>1× (real time)</option></select>
+<div id="tl"><div id="marks"></div><input id="scrub" aria-label="Time" type="range" min="0" step="0.01" value="0"></div>
+<div class="clock"><b id="i-time"></b> / @DURATION@ s</div>
+<span class="record">Simulation · 100 fps</span></footer></div>
+<script>window.SCENARIO=@DATA@;</script>
+<script>@CODE@</script>
+</body></html>

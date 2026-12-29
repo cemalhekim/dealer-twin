@@ -1,0 +1,48 @@
+2 cards per hand, 127 split combinations: smallest gap 33.7 mm (seats [1, 2]), to discard box 48.9 mm
+3 cards per hand, 127 split combinations: smallest gap 18.9 mm (seats [1, 2]), to discard box 48.9 mm
+4 cards per hand, 127 split combinations: smallest gap 4.2 mm (seats [1, 2]), to discard box 48.9 mm
+deal (3, 380, 20, 10) worst 628 seats 17 opening 8389 over 650: 0
+  extra cards 3-6, command to release, cup waiting at the pocket: worst (372, 7, 6) | without any pause at the same seat: worst (672, 7, 6) over 650: [(660, 7, 3), (664, 7, 4), (668, 7, 5), (672, 7, 6)]
+  split seat 1 side +1: moved 459, new cards 585 / 583 ms, total 1627
+  split seat 2 side -1: moved 428, new cards 553 / 551 ms, total 1532
+  split seat 2 side +1: moved 428, new cards 525 / 524 ms, total 1477
+  split seat 3 side -1: moved 414, new cards 511 / 510 ms, total 1435
+  split seat 3 side +1: moved 414, new cards 509 / 508 ms, total 1431
+  split seat 4 side -1: moved 411, new cards 505 / 505 ms, total 1421
+  split seat 4 side +1: moved 411, new cards 497 / 497 ms, total 1405
+  split seat 5 side -1: moved 401, new cards 487 / 486 ms, total 1374
+  split seat 5 side +1: moved 401, new cards 500 / 503 ms, total 1404
+  split seat 6 side -1: moved 448, new cards 549 / 552 ms, total 1549
+  split seat 6 side +1: moved 448, new cards 592 / 594 ms, total 1634
+  split seat 7 side -1: moved 489, new cards 634 / 636 ms, total 1759
+  split seat 7 side +1: moved 489, new cards 670 / 671 ms, total 1830
+deal (3, 400, 20, 10) worst 664 seats 135 opening 8465 over 650: 6
+  extra cards 3-6, command to release, cup waiting at the pocket: worst (372, 7, 6) | without any pause at the same seat: worst (672, 7, 6) over 650: [(660, 7, 3), (664, 7, 4), (668, 7, 5), (672, 7, 6)]
+  split seat 1 side +1: moved 459, new cards 585 / 583 ms, total 1627
+  split seat 2 side -1: moved 428, new cards 553 / 551 ms, total 1532
+  split seat 2 side +1: moved 428, new cards 525 / 524 ms, total 1477
+  split seat 3 side -1: moved 414, new cards 511 / 510 ms, total 1435
+  split seat 3 side +1: moved 414, new cards 509 / 508 ms, total 1431
+  split seat 4 side -1: moved 411, new cards 505 / 505 ms, total 1421
+  split seat 4 side +1: moved 411, new cards 497 / 497 ms, total 1405
+  split seat 5 side -1: moved 401, new cards 487 / 486 ms, total 1374
+  split seat 5 side +1: moved 401, new cards 500 / 503 ms, total 1404
+  split seat 6 side -1: moved 448, new cards 549 / 552 ms, total 1549
+  split seat 6 side +1: moved 448, new cards 592 / 594 ms, total 1634
+  split seat 7 side -1: moved 489, new cards 634 / 636 ms, total 1759
+  split seat 7 side +1: moved 489, new cards 670 / 671 ms, total 1830
+deal (2.5, 380, 20, 10) worst 623 seats 17 opening 8300 over 650: 0
+  extra cards 3-6, command to release, cup waiting at the pocket: worst (367, 7, 6) | without any pause at the same seat: worst (662, 7, 6) over 650: [(652, 7, 4), (657, 7, 5), (662, 7, 6)]
+  split seat 1 side +1: moved 459, new cards 584 / 583 ms, total 1626
+  split seat 2 side -1: moved 427, new cards 551 / 549 ms, total 1527
+  split seat 2 side +1: moved 427, new cards 522 / 521 ms, total 1470
+  split seat 3 side -1: moved 410, new cards 504 / 503 ms, total 1417
+  split seat 3 side +1: moved 410, new cards 499 / 498 ms, total 1407
+  split seat 4 side -1: moved 406, new cards 494 / 494 ms, total 1394
+  split seat 4 side +1: moved 406, new cards 490 / 489 ms, total 1385
+  split seat 5 side -1: moved 401, new cards 484 / 484 ms, total 1369
+  split seat 5 side +1: moved 401, new cards 498 / 502 ms, total 1401
+  split seat 6 side -1: moved 444, new cards 543 / 547 ms, total 1534
+  split seat 6 side +1: moved 444, new cards 584 / 587 ms, total 1615
+  split seat 7 side -1: moved 483, new cards 624 / 628 ms, total 1735
+  split seat 7 side +1: moved 483, new cards 661 / 664 ms, total 1808

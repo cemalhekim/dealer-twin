@@ -46,6 +46,6 @@ Run `python3 engineering/tabletop/english.py` after rebuilding the standard 04-S
 
 ## VINGT delivery
 
-The same English build also writes `out/exports/VINGT-Player.html`. This is the delivery viewer. Opening the downloaded file locally starts the 04-S replay in player mode at normal speed. Engineering view retains the shuttle-specific diagnostics. The tabletop feeder in the VINGT proposal is a separate design. Run `python engineering/tabletop/test_delivery.py` with Playwright and Chrome for offline checks.
+The delivery viewer `out/exports/VINGT-Player.html` comes from caner1396/dealer-twin-astra-04 at a5d29f4. It starts the 21-card tabletop round in player mode at normal speed. See ../vingt/viewer/README.md for the build instructions. The legacy English build is independent. Run `python engineering/tabletop/test_delivery.py` with Playwright and Chrome for offline checks.
 
 Keep the supplied VINGT PDF unchanged at `out/application/vingt/VINGT - Proposal.pdf` in the local workspace. The staging script pairs that file with the player-first viewer under stable VINGT filenames. Keep the animation link in the separate submission note.
